@@ -1,6 +1,7 @@
 from django.contrib.auth.models import AbstractUser
 from django.core.validators import RegexValidator
 from django.db import models
+from django.db.models import Q
 
 
 class CustomUser(AbstractUser):
@@ -35,12 +36,34 @@ class CustomUser(AbstractUser):
         null=True,
     )
 
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(role__in=("LEARNER", "ADMINISTRATOR")),
+                name="customuser_role_valid",
+            )
+        ]
+        indexes = [
+            models.Index(
+                fields=["role", "is_active"],
+                name="customuser_role_active_idx",
+            )
+        ]
+
     def save(self, *args, **kwargs):
         # Superusers are always administrators, even if created through
         # createsuperuser without choosing a role.
         if self.is_superuser:
             self.role = self.Role.ADMINISTRATOR
         super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        """Remove the uploaded photo after the database row is deleted."""
+        photo_name = self.profile_photo.name
+        result = super().delete(*args, **kwargs)
+        if photo_name:
+            self.profile_photo.storage.delete(photo_name)
+        return result
 
     @property
     def is_learner(self):
