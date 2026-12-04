@@ -18,3 +18,7 @@ __pycache__/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Local agent workspace and working notes
+.superpowers/
+docs/PD3-HARDENING-AUDIT-CHECKLIST.md
