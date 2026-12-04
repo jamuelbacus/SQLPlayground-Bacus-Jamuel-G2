@@ -211,5 +211,6 @@ This follows the principles of ASD-STE100 Simplified Technical English. It does 
 ## 14. Use with Claude
 
 - Claude web chat does not read this file automatically. Paste this file, or the relevant sections, into the prompt.
+- Sections 8 and 9 assume terminal access. Skip them for a review-only prompt.
 - If Claude cannot run commands, it MUST NOT claim tests passed. Ask for the command output instead.
 - The report PDF is a deliverable. Do not regenerate or replace it unless the human asks.
