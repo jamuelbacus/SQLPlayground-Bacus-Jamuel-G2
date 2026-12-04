@@ -115,7 +115,8 @@ Pull requests:
 - MUST link the issue for code changes.
 - Title MUST be a Conventional Commit title.
 - Size target: under 400 changed lines. If larger, split it and say so.
-- Use the project template. Sections: Summary, Motivation, Changes, How to test, Assumptions, Screenshots if the interface changed.
+- Use these pull request sections: Summary, Motivation, Changes, How to test, Assumptions, Screenshots if the interface changed.
+- The repository has no pull request template file. Use the sections above.
 - Open as a draft while work is incomplete.
 - Use a merge commit by default. This repository keeps PR merge commits.
 - A clean, correct PR may be merged after the required checks pass. The maintainer has approved this workflow.
@@ -213,4 +214,4 @@ This follows the principles of ASD-STE100 Simplified Technical English. It does 
 - Claude web chat does not read this file automatically. Paste this file, or the relevant sections, into the prompt.
 - Sections 8 and 9 assume terminal access. Skip them for a review-only prompt.
 - If Claude cannot run commands, it MUST NOT claim tests passed. Ask for the command output instead.
-- The report PDF is a deliverable. Do not regenerate or replace it unless the human asks.
+- The PD2 and PD3 report PDFs in `docs/` are deliverables. Do not regenerate or replace them unless the human asks.
