@@ -321,20 +321,20 @@ def run_query(sql: str) -> QueryResult:
             cursor = connection.execute(text)
             columns = [item[0] for item in (cursor.description or [])]
             rows = cursor.fetchmany(MAXIMUM_ROWS + 1)
-        except sqlite3.OperationalError as exc:
+        except sqlite3.OperationalError as exception:
             if timed_out:
                 raise QueryTimeout(
                     "This query took too long. Try a simpler query."
-                ) from exc
-            raise QueryError(f"SQL error: {exc}") from exc
-        except (sqlite3.ProgrammingError, sqlite3.Warning) as exc:
-            raise QueryError("Run one SQL statement at a time.") from exc
-        except sqlite3.DatabaseError as exc:
-            if "not authorized" in str(exc).lower():
-                raise QueryError(READ_ONLY_DENIED_MESSAGE) from exc
-            raise QueryError(f"SQL error: {exc}") from exc
-        except sqlite3.Error as exc:
-            raise QueryError(f"SQL error: {exc}") from exc
+                ) from exception
+            raise QueryError(f"SQL error: {exception}") from exception
+        except (sqlite3.ProgrammingError, sqlite3.Warning) as exception:
+            raise QueryError("Run one SQL statement at a time.") from exception
+        except sqlite3.DatabaseError as exception:
+            if "not authorized" in str(exception).lower():
+                raise QueryError(READ_ONLY_DENIED_MESSAGE) from exception
+            raise QueryError(f"SQL error: {exception}") from exception
+        except sqlite3.Error as exception:
+            raise QueryError(f"SQL error: {exception}") from exception
     finally:
         connection.close()
 

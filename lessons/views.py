@@ -151,9 +151,9 @@ def lesson_check(request, slug):
                         updated_at=timezone.now(),
                     )
                     progress.refresh_from_db()
-            except QueryError as exc:
+            except QueryError as exception:
                 result["message"] = "Your query could not run."
-                result["error"] = str(exc)
+                result["error"] = str(exception)
 
     request.session[f"lesson_sql_{slug}"] = sql
     request.session[f"lesson_result_{slug}"] = result

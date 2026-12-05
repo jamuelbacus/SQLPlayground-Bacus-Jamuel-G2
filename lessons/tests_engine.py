@@ -152,8 +152,8 @@ class SnapshotConnection(sqlite3.Connection):
                 name: self.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0]
                 for name in SEED_COUNTS
             }
-        except sqlite3.Error as exc:
-            self.snapshot = {"error": str(exc)}
+        except sqlite3.Error as exception:
+            self.snapshot = {"error": str(exception)}
         super().close()
 
 

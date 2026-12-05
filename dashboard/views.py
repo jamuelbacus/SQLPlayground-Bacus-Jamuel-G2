@@ -124,13 +124,13 @@ def sandbox_execute(request):
 
     try:
         result = run_query(form.cleaned_data["sql"])
-    except QueryError as exc:
+    except QueryError as exception:
         with transaction.atomic():
             QueryHistory.objects.create(
                 user=request.user,
                 sql=sql,
                 status="error",
-                error_message=str(exc),
+                error_message=str(exception),
             )
         request.session["sandbox_result"] = {
             "success": False,
@@ -138,7 +138,7 @@ def sandbox_execute(request):
             "rows": [],
             "row_count": 0,
             "truncated": False,
-            "error": str(exc),
+            "error": str(exception),
             "message": "Your query could not run.",
         }
         return redirect("sandbox")

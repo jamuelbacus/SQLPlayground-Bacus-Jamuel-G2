@@ -123,6 +123,6 @@ class SqlSubmissionForm(forms.Form):
         sql = self.cleaned_data["sql"]
         try:
             validate_read_only_sql(sql)
-        except QueryError as exc:
-            raise forms.ValidationError(str(exc)) from exc
+        except QueryError as exception:
+            raise forms.ValidationError(str(exception)) from exception
         return sql
