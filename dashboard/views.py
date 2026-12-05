@@ -93,6 +93,31 @@ def sandbox(request):
     return render(request, "dashboard/sandbox.html", context)
 
 
+def _empty_query_result(error, message):
+    """Return a sandbox result with no rows and the given error and message."""
+    return {
+        "success": False,
+        "columns": [],
+        "rows": [],
+        "row_count": 0,
+        "truncated": False,
+        "error": error,
+        "message": message,
+    }
+
+
+def _record_query_history(user, sql, status, error_message="", row_count=0):
+    """Store one query attempt for the user in a single transaction."""
+    with transaction.atomic():
+        QueryHistory.objects.create(
+            user=user,
+            sql=sql,
+            status=status,
+            error_message=error_message,
+            row_count=row_count,
+        )
+
+
 @role_required(CustomUser.Role.LEARNER)
 def sandbox_execute(request):
     """Run one SELECT in the sandbox and keep the result for the next page."""
@@ -105,56 +130,28 @@ def sandbox_execute(request):
     form = SqlSubmissionForm({"sql": sql})
     if not form.is_valid():
         error = form.errors["sql"][0]
-        QueryHistory.objects.create(
-            user=request.user,
-            sql=sql,
-            status="error",
-            error_message=error,
+        _record_query_history(request.user, sql, "error", error_message=error)
+        request.session["sandbox_result"] = _empty_query_result(
+            error, "Your query could not run."
         )
-        request.session["sandbox_result"] = {
-            "success": False,
-            "columns": [],
-            "rows": [],
-            "row_count": 0,
-            "truncated": False,
-            "error": error,
-            "message": "Your query could not run.",
-        }
         return redirect("sandbox")
 
     try:
         result = run_query(form.cleaned_data["sql"])
     except QueryError as exception:
-        with transaction.atomic():
-            QueryHistory.objects.create(
-                user=request.user,
-                sql=sql,
-                status="error",
-                error_message=str(exception),
-            )
-        request.session["sandbox_result"] = {
-            "success": False,
-            "columns": [],
-            "rows": [],
-            "row_count": 0,
-            "truncated": False,
-            "error": str(exception),
-            "message": "Your query could not run.",
-        }
+        _record_query_history(request.user, sql, "error", error_message=str(exception))
+        request.session["sandbox_result"] = _empty_query_result(
+            str(exception), "Your query could not run."
+        )
         return redirect("sandbox")
 
-    with transaction.atomic():
-        QueryHistory.objects.create(
-            user=request.user,
-            sql=sql,
-            status="success",
-            row_count=len(result.rows),
-        )
+    row_count = len(result.rows)
+    _record_query_history(request.user, sql, "success", row_count=row_count)
     request.session["sandbox_result"] = {
         "success": True,
         "columns": result.columns,
         "rows": result.rows,
-        "row_count": len(result.rows),
+        "row_count": row_count,
         "truncated": result.truncated,
         "error": "",
         "message": "Query executed successfully.",
