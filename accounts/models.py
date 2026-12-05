@@ -73,11 +73,6 @@ class CustomUser(AbstractUser):
         return result
 
     @property
-    def is_learner(self):
-        """Return whether the user is a learner."""
-        return self.role == self.Role.LEARNER
-
-    @property
     def is_administrator(self):
         """Return whether the user is an administrator."""
         return self.role == self.Role.ADMINISTRATOR
