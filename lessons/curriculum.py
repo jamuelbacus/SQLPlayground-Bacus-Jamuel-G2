@@ -14,6 +14,8 @@ LEVELS = ("Beginner", "Intermediate", "Advanced")
 
 @dataclass(frozen=True)
 class Lesson:
+    """Describe one guided SQL lesson."""
+
     slug: str
     order: int
     level: str
@@ -38,10 +40,7 @@ LESSONS = (
         summary="Return only the columns you need from a table.",
         concept="SELECT",
         objective="Read rows from a table and choose specific columns.",
-        task=(
-            "Show each student's first name and last name from the students "
-            "table."
-        ),
+        task=("Show each student's first name and last name from the students table."),
         starter_sql="SELECT *\nFROM students;",
         reference_sql="SELECT first_name, last_name FROM students;",
         ordered=False,
@@ -62,8 +61,7 @@ LESSONS = (
         task="Show the first and last name of students who enrolled in 2024.",
         starter_sql="SELECT first_name, last_name\nFROM students;",
         reference_sql=(
-            "SELECT first_name, last_name FROM students "
-            "WHERE enrollment_year = 2024;"
+            "SELECT first_name, last_name FROM students WHERE enrollment_year = 2024;"
         ),
         ordered=False,
         hint="Add WHERE enrollment_year = 2024 before the semicolon.",
@@ -88,9 +86,7 @@ LESSONS = (
             "ORDER BY enrollment_year DESC, first_name ASC LIMIT 3;"
         ),
         ordered=True,
-        hint=(
-            "Use ORDER BY enrollment_year DESC, first_name ASC before LIMIT 3."
-        ),
+        hint=("Use ORDER BY enrollment_year DESC, first_name ASC before LIMIT 3."),
         success_message="Correct. The rows are sorted and capped at three.",
     ),
     Lesson(
@@ -106,8 +102,7 @@ LESSONS = (
             "Name the count column total and sort by year, oldest first."
         ),
         starter_sql=(
-            "SELECT enrollment_year, COUNT(*)\nFROM students\n"
-            "GROUP BY enrollment_year;"
+            "SELECT enrollment_year, COUNT(*)\nFROM students\nGROUP BY enrollment_year;"
         ),
         reference_sql=(
             "SELECT enrollment_year, COUNT(*) AS total FROM students "
@@ -257,10 +252,12 @@ LESSONS_BY_SLUG = {lesson.slug: lesson for lesson in LESSONS}
 
 
 def lessons_for_level(level: str) -> list[Lesson]:
+    """Return the lessons for one level."""
     return [lesson for lesson in LESSONS if lesson.level == level]
 
 
 def next_lesson(lesson: Lesson) -> Lesson | None:
+    """Return the lesson after this one, or none."""
     for candidate in LESSONS:
         if candidate.order == lesson.order + 1:
             return candidate

@@ -62,12 +62,15 @@ class QueryTimeout(QueryError):
 
 
 class QueryResult(NamedTuple):
+    """Hold the columns and rows from one learner query."""
+
     columns: list[str]
     rows: list[tuple]
     truncated: bool = False
 
 
 def _build_connection() -> sqlite3.Connection:
+    """Create and seed an isolated in-memory SQLite database."""
     connection = sqlite3.connect(":memory:")
     connection.executescript(
         """
@@ -91,15 +94,9 @@ def _build_connection() -> sqlite3.Connection:
         );
         """
     )
-    connection.executemany(
-        "INSERT INTO students VALUES (?, ?, ?, ?, ?)", STUDENTS
-    )
-    connection.executemany(
-        "INSERT INTO courses VALUES (?, ?, ?)", COURSES
-    )
-    connection.executemany(
-        "INSERT INTO enrollments VALUES (?, ?, ?, ?)", ENROLLMENTS
-    )
+    connection.executemany("INSERT INTO students VALUES (?, ?, ?, ?, ?)", STUDENTS)
+    connection.executemany("INSERT INTO courses VALUES (?, ?, ?)", COURSES)
+    connection.executemany("INSERT INTO enrollments VALUES (?, ?, ?, ?)", ENROLLMENTS)
     connection.commit()
     return connection
 
@@ -110,16 +107,14 @@ def schema_tables() -> list[dict]:
     try:
         tables = []
         for table_name in TABLE_NAMES:
-            info = connection.execute(
+            table_info = connection.execute(
                 f'PRAGMA table_info("{table_name}")'
             ).fetchall()
-            columns = [row[1] for row in info]
+            columns = [row[1] for row in table_info]
             rows = connection.execute(
                 f'SELECT * FROM "{table_name}" LIMIT 5'
             ).fetchall()
-            tables.append(
-                {"name": table_name, "columns": columns, "rows": rows}
-            )
+            tables.append({"name": table_name, "columns": columns, "rows": rows})
         return tables
     finally:
         connection.close()
@@ -172,15 +167,12 @@ _DENIED_ACTIONS = frozenset(
 
 
 def _authorizer(action, arg1, arg2, dbname, trigger):
+    """Allow only the read-only SQLite actions and functions."""
     if action in _DENIED_ACTIONS:
         return sqlite3.SQLITE_DENY
     if action == sqlite3.SQLITE_FUNCTION:
         name = (arg2 or "").lower()
-        return (
-            sqlite3.SQLITE_OK
-            if name in _ALLOWED_FUNCTIONS
-            else sqlite3.SQLITE_DENY
-        )
+        return sqlite3.SQLITE_OK if name in _ALLOWED_FUNCTIONS else sqlite3.SQLITE_DENY
     return sqlite3.SQLITE_OK if action in _ALLOWED_ACTIONS else sqlite3.SQLITE_DENY
 
 
@@ -241,6 +233,7 @@ def _sql_code(sql: str) -> str:
 
 
 def _skip_quoted(code: str, index: int, quote: str) -> int:
+    """Return the index after a quoted or bracketed identifier."""
     closing = "]" if quote == "[" else quote
     index += 1
     while index < len(code):
@@ -254,22 +247,25 @@ def _skip_quoted(code: str, index: int, quote: str) -> int:
 
 
 def _has_multiple_statements(sql: str, code: str) -> bool:
+    """Return whether the SQL holds more than one statement."""
     index = 0
     while index < len(code):
         char = code[index]
         if char in ("'", '"', "`", "["):
             index = _skip_quoted(code, index, char)
             continue
-        if char == ";" and sqlite3.complete_statement(
-            sql[: index + 1].replace("\r", "\n")
+        if (
+            char == ";"
+            and sqlite3.complete_statement(sql[: index + 1].replace("\r", "\n"))
+            and code[index + 1 :].strip()
         ):
-            if code[index + 1 :].strip():
-                return True
+            return True
         index += 1
     return False
 
 
 def _first_keyword(code: str) -> str:
+    """Return the first SQL keyword in lowercase."""
     text = code.strip()
     if not text:
         return ""
@@ -307,6 +303,7 @@ def run_query(sql: str) -> QueryResult:
         timed_out = False
 
         def guard():
+            """Stop the query when it exceeds the time or step limit."""
             nonlocal steps, timed_out
             steps += 1
             if time.monotonic() - started > MAX_SECONDS or steps > MAX_STEPS:
@@ -348,6 +345,7 @@ def run_query(sql: str) -> QueryResult:
 
 
 def _normalize_cell(value):
+    """Convert a result cell to a comparable value."""
     if value is None:
         return ("none", 0.0)
     if isinstance(value, bool):
@@ -357,9 +355,7 @@ def _normalize_cell(value):
     return ("str", str(value))
 
 
-def results_match(
-    actual: QueryResult, expected: QueryResult, ordered: bool
-) -> bool:
+def results_match(actual: QueryResult, expected: QueryResult, ordered: bool) -> bool:
     """Compare learner results with the lesson reference result."""
     if len(actual.columns) != len(expected.columns):
         return False

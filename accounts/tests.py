@@ -1,12 +1,21 @@
 import shutil
 import tempfile
+from io import BytesIO
 from unittest.mock import patch
 
-from django.contrib.auth import get_user_model
+from django.contrib.auth import HASH_SESSION_KEY, get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.db import IntegrityError, connection, transaction
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
-from .forms import ProfileForm
+from PIL import Image
+
+from accounts.decorators import INACTIVE_ACCOUNT_MESSAGE
+from accounts.forms import ProfileForm
+from dashboard.models import QueryHistory, SavedQuery
+from lessons.models import LessonProgress
+from sqlplayground.test_helpers import post_with_csrf_token
+
 User = get_user_model()
 # A valid 1x1 transparent GIF, used to test profile photo uploads.
 GIF_1X1 = (
@@ -14,19 +23,13 @@ GIF_1X1 = (
     b"\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00"
     b"\x00\x02\x02D\x01\x00;"
 )
-from io import BytesIO
-from PIL import Image
-from accounts.forms import ProfileForm
-from django.contrib.auth import HASH_SESSION_KEY, get_user_model
-from accounts.decorators import INACTIVE_ACCOUNT_MESSAGE
-from dashboard.models import QueryHistory, SavedQuery
-from lessons.models import LessonProgress
-from django.db import IntegrityError, connection, transaction
-from django.test import Client, TestCase, override_settings
-from sqlplayground.test_helpers import csrf_token_from_response, post_with_csrf_token
+
 
 class SignUpTests(TestCase):
+    """Test sign up."""
+
     def setUp(self):
+        """Set up the test data."""
         self.url = reverse("signup")
         self.valid_data = {
             "first_name": "Jamuel",
@@ -38,12 +41,14 @@ class SignUpTests(TestCase):
         }
 
     def test_signup_page_loads(self):
+        """Test that the signup page loads."""
         response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "accounts/signup.html")
 
     def test_valid_signup_creates_learner_with_hashed_password(self):
+        """Test that the valid signup creates learner with hashed password."""
         response = self.client.post(self.url, self.valid_data)
 
         self.assertRedirects(response, reverse("login"))
@@ -54,6 +59,7 @@ class SignUpTests(TestCase):
         self.assertFalse(self.client.session.get("_auth_user_id"))
 
     def test_password_confirmation_must_match(self):
+        """Test that the password confirmation must match."""
         data = {**self.valid_data, "password2": "DifferentPass!234"}
 
         response = self.client.post(self.url, data)
@@ -63,6 +69,7 @@ class SignUpTests(TestCase):
         self.assertFalse(User.objects.filter(username="jamuel").exists())
 
     def test_duplicate_email_is_rejected_case_insensitively(self):
+        """Test that the duplicate email is rejected case insensitively."""
         User.objects.create_user(
             username="existing",
             email="jamuel@example.com",
@@ -76,6 +83,7 @@ class SignUpTests(TestCase):
         self.assertEqual(User.objects.count(), 1)
 
     def test_duplicate_username_is_rejected(self):
+        """Test that the duplicate username is rejected."""
         User.objects.create_user(
             username="jamuel",
             email="other@example.com",
@@ -87,6 +95,7 @@ class SignUpTests(TestCase):
         self.assertIn("username", response.context["form"].errors)
 
     def test_invalid_email_format_is_rejected(self):
+        """Test that the invalid email format is rejected."""
         data = {**self.valid_data, "email": "not-an-email"}
 
         response = self.client.post(self.url, data)
@@ -94,13 +103,22 @@ class SignUpTests(TestCase):
         self.assertIn("email", response.context["form"].errors)
 
     def test_required_fields_are_enforced(self):
+        """Test that the required fields are enforced."""
         response = self.client.post(self.url, {})
 
         form = response.context["form"]
-        for field in ("first_name", "last_name", "username", "email", "password1", "password2"):
+        for field in (
+            "first_name",
+            "last_name",
+            "username",
+            "email",
+            "password1",
+            "password2",
+        ):
             self.assertIn(field, form.errors)
 
     def test_logged_in_user_is_redirected_away_from_signup(self):
+        """Test that the logged in user is redirected away from signup."""
         user = User.objects.create_user(
             username="existing",
             email="existing@example.com",
@@ -116,8 +134,12 @@ class SignUpTests(TestCase):
             fetch_redirect_response=False,
         )
 
+
 class LoginLogoutTests(TestCase):
+    """Test login logout."""
+
     def setUp(self):
+        """Set up the test data."""
         self.user = User.objects.create_user(
             username="learner1",
             email="learner1@example.com",
@@ -126,12 +148,14 @@ class LoginLogoutTests(TestCase):
         self.login_url = reverse("login")
 
     def test_login_page_loads(self):
+        """Test that the login page loads."""
         response = self.client.get(self.login_url)
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "accounts/login.html")
 
     def test_valid_credentials_log_the_user_in(self):
+        """Test that the valid credentials log the user in."""
         response = self.client.post(
             self.login_url,
             {"username": "learner1", "password": "Str0ngPass!234"},
@@ -145,6 +169,7 @@ class LoginLogoutTests(TestCase):
         self.assertEqual(int(self.client.session["_auth_user_id"]), self.user.pk)
 
     def test_invalid_credentials_show_an_error_message(self):
+        """Test that the invalid credentials show an error message."""
         response = self.client.post(
             self.login_url,
             {"username": "learner1", "password": "wrong-password"},
@@ -154,6 +179,7 @@ class LoginLogoutTests(TestCase):
         self.assertContains(response, "Invalid username or password")
 
     def test_logout_ends_the_session(self):
+        """Test that the logout ends the session."""
         self.client.force_login(self.user)
 
         response = self.client.post(reverse("logout"))
@@ -162,13 +188,14 @@ class LoginLogoutTests(TestCase):
         self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_profile_page_requires_login(self):
+        """Test that the profile page requires login."""
         response = self.client.get(reverse("profile"))
 
         self.assertEqual(response.status_code, 302)
         self.assertTrue(response.url.startswith(reverse("login")))
 
-
     def test_login_accepts_email_address(self):
+        """Test that the login accepts email address."""
         response = self.client.post(
             self.login_url,
             {"username": "learner1@example.com", "password": "Str0ngPass!234"},
@@ -182,6 +209,7 @@ class LoginLogoutTests(TestCase):
         self.assertEqual(int(self.client.session["_auth_user_id"]), self.user.pk)
 
     def test_login_accepts_email_case_insensitively(self):
+        """Test that the login accepts email case insensitively."""
         response = self.client.post(
             self.login_url,
             {"username": "Learner1@Example.com", "password": "Str0ngPass!234"},
@@ -195,6 +223,7 @@ class LoginLogoutTests(TestCase):
         self.assertEqual(int(self.client.session["_auth_user_id"]), self.user.pk)
 
     def test_login_prefers_exact_username_over_email_match(self):
+        """Test that the login prefers exact username over email match."""
         username_owner = User.objects.create_user(
             username="shared@example.com",
             email="username-owner@example.com",
@@ -219,6 +248,7 @@ class LoginLogoutTests(TestCase):
         self.assertEqual(int(self.client.session["_auth_user_id"]), username_owner.pk)
 
     def test_login_rejects_ambiguous_email_match(self):
+        """Test that the login rejects ambiguous email match."""
         User.objects.create_user(
             username="case-a",
             email="Case@example.com",
@@ -240,6 +270,7 @@ class LoginLogoutTests(TestCase):
         self.assertContains(response, "Invalid username or password")
 
     def test_remember_me_unchecked_expires_at_browser_close(self):
+        """Test that the remember me unchecked expires at browser close."""
         self.client.post(
             self.login_url,
             {"username": "learner1", "password": "Str0ngPass!234"},
@@ -248,6 +279,7 @@ class LoginLogoutTests(TestCase):
         self.assertTrue(self.client.session.get_expire_at_browser_close())
 
     def test_remember_me_checked_expires_in_30_days(self):
+        """Test that the remember me checked expires in 30 days."""
         self.client.post(
             self.login_url,
             {
@@ -263,12 +295,17 @@ class LoginLogoutTests(TestCase):
         )
 
     def test_login_form_uses_username_or_email_label(self):
+        """Test that the login form uses username or email label."""
         response = self.client.get(self.login_url)
 
         self.assertContains(response, "Username or email")
 
+
 class ProfileTests(TestCase):
+    """Test profile."""
+
     def setUp(self):
+        """Set up the test data."""
         self.media_root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.media_root, ignore_errors=True)
         self.settings_override = override_settings(MEDIA_ROOT=self.media_root)
@@ -292,6 +329,7 @@ class ProfileTests(TestCase):
         self.client.force_login(self.user)
 
     def test_profile_shows_only_the_logged_in_users_information(self):
+        """Test that the profile shows only the logged in users information."""
         response = self.client.get(reverse("profile"))
 
         self.assertEqual(response.status_code, 200)
@@ -299,6 +337,7 @@ class ProfileTests(TestCase):
         self.assertNotContains(response, "other@example.com")
 
     def test_profile_update_changes_only_the_logged_in_user(self):
+        """Test that the profile update changes only the logged in user."""
         response = self.client.post(
             reverse("profile_edit"),
             {
@@ -315,6 +354,7 @@ class ProfileTests(TestCase):
         self.assertEqual(self.other_user.email, "other@example.com")
 
     def test_profile_update_rejects_another_users_email(self):
+        """Test that the profile update rejects another users email."""
         response = self.client.post(
             reverse("profile_edit"),
             {
@@ -330,6 +370,7 @@ class ProfileTests(TestCase):
         self.assertEqual(self.user.email, "jamuel@example.com")
 
     def test_profile_photo_can_be_uploaded(self):
+        """Test that the profile photo can be uploaded."""
         photo = SimpleUploadedFile("avatar.gif", GIF_1X1, content_type="image/gif")
 
         response = self.client.post(
@@ -347,6 +388,7 @@ class ProfileTests(TestCase):
         self.assertTrue(self.user.profile_photo.name.endswith("avatar.gif"))
 
     def test_profile_update_requires_login(self):
+        """Test that the profile update requires login."""
         self.client.logout()
 
         response = self.client.get(reverse("profile_edit"))
@@ -355,6 +397,7 @@ class ProfileTests(TestCase):
         self.assertTrue(response.url.startswith(reverse("login")))
 
     def test_replacing_profile_photo_deletes_the_previous_file(self):
+        """Test that the replacing profile photo deletes the previous file."""
         photo = SimpleUploadedFile("first.gif", GIF_1X1, content_type="image/gif")
         response = self.client.post(
             reverse("profile_edit"),
@@ -392,6 +435,7 @@ class ProfileTests(TestCase):
         self.assertTrue(storage.exists(new_name))
 
     def test_clearing_profile_photo_deletes_the_stored_file(self):
+        """Test that the clearing profile photo deletes the stored file."""
         photo = SimpleUploadedFile("avatar.gif", GIF_1X1, content_type="image/gif")
         response = self.client.post(
             reverse("profile_edit"),
@@ -424,6 +468,7 @@ class ProfileTests(TestCase):
         self.assertFalse(storage.exists(old_name))
 
     def test_deleting_user_removes_the_profile_photo_file(self):
+        """Test that the deleting user removes the profile photo file."""
         photo = SimpleUploadedFile("avatar.gif", GIF_1X1, content_type="image/gif")
         response = self.client.post(
             reverse("profile_edit"),
@@ -445,6 +490,7 @@ class ProfileTests(TestCase):
         self.assertFalse(storage.exists(photo_name))
 
     def test_failed_save_keeps_the_existing_photo_file(self):
+        """Test that the failed save keeps the existing photo file."""
         photo = SimpleUploadedFile("first.gif", GIF_1X1, content_type="image/gif")
         response = self.client.post(
             reverse("profile_edit"),
@@ -475,13 +521,18 @@ class ProfileTests(TestCase):
         )
         self.assertTrue(form.is_valid())
 
-        with patch.object(User, "save", side_effect=RuntimeError("database unavailable")):
-            with self.assertRaises(RuntimeError):
-                form.save()
+        with (
+            patch.object(
+                User, "save", side_effect=RuntimeError("database unavailable")
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            form.save()
 
         self.assertTrue(storage.exists(old_name))
 
     def test_profile_edit_without_new_photo_keeps_the_existing_file(self):
+        """Test that the profile edit without new photo keeps the existing file."""
         photo = SimpleUploadedFile("avatar.gif", GIF_1X1, content_type="image/gif")
         response = self.client.post(
             reverse("profile_edit"),
@@ -512,8 +563,12 @@ class ProfileTests(TestCase):
         self.assertEqual(self.user.profile_photo.name, photo_name)
         self.assertTrue(storage.exists(photo_name))
 
+
 class ContactNumberValidationTests(TestCase):
+    """Test contact number validation."""
+
     def setUp(self):
+        """Set up the test data."""
         self.user = User.objects.create_user(
             username="jamuel",
             email="jamuel@example.com",
@@ -522,6 +577,7 @@ class ContactNumberValidationTests(TestCase):
         self.client.force_login(self.user)
 
     def test_profile_form_saves_a_valid_contact_number(self):
+        """Test that the profile form saves a valid contact number."""
         form = ProfileForm(
             {
                 "first_name": "Jamuel",
@@ -536,6 +592,7 @@ class ContactNumberValidationTests(TestCase):
         self.assertEqual(form.save().contact_number, "+639171234567")
 
     def test_profile_form_rejects_an_invalid_contact_number(self):
+        """Test that the profile form rejects an invalid contact number."""
         form = ProfileForm(
             {
                 "first_name": "Jamuel",
@@ -553,6 +610,7 @@ class ContactNumberValidationTests(TestCase):
         )
 
     def test_profile_view_rejects_invalid_contact_number_without_saving(self):
+        """Test that the profile view rejects invalid contact number without saving."""
         response = self.client.post(
             reverse("profile_edit"),
             {
@@ -569,6 +627,7 @@ class ContactNumberValidationTests(TestCase):
         self.assertEqual(self.user.contact_number, "")
 
     def test_profile_update_ignores_privilege_fields(self):
+        """Test that the profile update ignores privilege fields."""
         response = self.client.post(
             reverse("profile_edit"),
             {
@@ -591,8 +650,12 @@ class ContactNumberValidationTests(TestCase):
         self.assertTrue(self.user.is_active)
         self.assertEqual(self.user.contact_number, "+639171234567")
 
+
 class ProfilePhotoValidationTests(TestCase):
+    """Test profile photo validation."""
+
     def setUp(self):
+        """Set up the test data."""
         self.media_root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.media_root, ignore_errors=True)
         self.settings_override = override_settings(MEDIA_ROOT=self.media_root)
@@ -607,11 +670,13 @@ class ProfilePhotoValidationTests(TestCase):
 
     @staticmethod
     def png_bytes(size):
+        """Return PNG bytes for a test image."""
         buffer = BytesIO()
         Image.new("RGB", size, "white").save(buffer, format="PNG")
         return buffer.getvalue()
 
     def photo_form(self, photo):
+        """Build a profile photo form for a test."""
         return ProfileForm(
             {
                 "first_name": "Jamuel",
@@ -624,6 +689,7 @@ class ProfilePhotoValidationTests(TestCase):
         )
 
     def test_valid_profile_photo_is_accepted(self):
+        """Test that the valid profile photo is accepted."""
         form = self.photo_form(
             SimpleUploadedFile("avatar.gif", GIF_1X1, content_type="image/gif")
         )
@@ -632,16 +698,16 @@ class ProfilePhotoValidationTests(TestCase):
         self.assertTrue(form.save().profile_photo.name.endswith("avatar.gif"))
 
     def test_corrupt_image_shows_an_inline_error(self):
+        """Test that the corrupt image shows an inline error."""
         form = self.photo_form(
-            SimpleUploadedFile(
-                "broken.png", b"not an image", content_type="image/png"
-            )
+            SimpleUploadedFile("broken.png", b"not an image", content_type="image/png")
         )
 
         self.assertFalse(form.is_valid())
         self.assertIn("profile_photo", form.errors)
 
     def test_oversized_file_is_rejected(self):
+        """Test that the oversized file is rejected."""
         payload = self.png_bytes((10, 10)) + b"x" * (2 * 1024 * 1024 + 1)
         form = self.photo_form(
             SimpleUploadedFile("big.png", payload, content_type="image/png")
@@ -655,6 +721,7 @@ class ProfilePhotoValidationTests(TestCase):
         self.assertFalse(self.user.profile_photo)
 
     def test_oversized_dimensions_are_rejected(self):
+        """Test that the oversized dimensions are rejected."""
         form = self.photo_form(
             SimpleUploadedFile(
                 "wide.png", self.png_bytes((2001, 10)), content_type="image/png"
@@ -670,6 +737,7 @@ class ProfilePhotoValidationTests(TestCase):
         self.assertFalse(self.user.profile_photo)
 
     def test_existing_oversized_photo_does_not_block_profile_update(self):
+        """Test that the existing oversized photo does not block profile update."""
         self.user.profile_photo.save(
             "legacy.png",
             SimpleUploadedFile(
@@ -693,6 +761,7 @@ class ProfilePhotoValidationTests(TestCase):
         )
 
     def test_existing_corrupt_photo_does_not_block_profile_update(self):
+        """Test that the existing corrupt photo does not block profile update."""
         self.user.profile_photo.save(
             "broken-stored.png",
             SimpleUploadedFile(
@@ -713,6 +782,7 @@ class ProfilePhotoValidationTests(TestCase):
         self.assertTrue(form.is_valid(), form.errors)
 
     def test_photo_at_the_size_limit_is_accepted(self):
+        """Test that the photo at the size limit is accepted."""
         payload = self.png_bytes((10, 10))
         payload += b"x" * (2 * 1024 * 1024 - len(payload))
         form = self.photo_form(
@@ -722,6 +792,7 @@ class ProfilePhotoValidationTests(TestCase):
         self.assertTrue(form.is_valid(), form.errors)
 
     def test_photo_at_the_dimension_limit_is_accepted(self):
+        """Test that the photo at the dimension limit is accepted."""
         form = self.photo_form(
             SimpleUploadedFile(
                 "limit.png", self.png_bytes((2000, 10)), content_type="image/png"
@@ -730,8 +801,12 @@ class ProfilePhotoValidationTests(TestCase):
 
         self.assertTrue(form.is_valid(), form.errors)
 
+
 class PasswordChangeTests(TestCase):
+    """Test password change."""
+
     def setUp(self):
+        """Set up the test data."""
         self.change_url = reverse("password_change")
         self.user = User.objects.create_user(
             username="jamuel",
@@ -743,6 +818,7 @@ class PasswordChangeTests(TestCase):
         self.client.force_login(self.user)
 
     def test_valid_password_change_updates_the_password(self):
+        """Test that the valid password change updates the password."""
         response = self.client.post(
             self.change_url,
             {
@@ -758,6 +834,7 @@ class PasswordChangeTests(TestCase):
         self.assertFalse(self.user.check_password("Str0ngPass!234"))
 
     def test_wrong_current_password_is_rejected(self):
+        """Test that the wrong current password is rejected."""
         response = self.client.post(
             self.change_url,
             {
@@ -773,6 +850,7 @@ class PasswordChangeTests(TestCase):
         self.assertTrue(self.user.check_password("Str0ngPass!234"))
 
     def test_weak_new_password_is_rejected(self):
+        """Test that the weak new password is rejected."""
         response = self.client.post(
             self.change_url,
             {
@@ -796,6 +874,7 @@ class PasswordChangeTests(TestCase):
         self.assertTrue(self.user.check_password("Str0ngPass!234"))
 
     def test_new_password_confirmation_must_match(self):
+        """Test that the new password confirmation must match."""
         response = self.client.post(
             self.change_url,
             {
@@ -811,6 +890,7 @@ class PasswordChangeTests(TestCase):
         self.assertTrue(self.user.check_password("Str0ngPass!234"))
 
     def test_anonymous_user_is_redirected_to_login(self):
+        """Test that the anonymous user is redirected to login."""
         self.client.logout()
 
         response = self.client.get(self.change_url)
@@ -819,12 +899,14 @@ class PasswordChangeTests(TestCase):
         self.assertTrue(response.url.startswith(reverse("login")))
 
     def test_profile_page_links_to_password_change(self):
+        """Test that the profile page links to password change."""
         response = self.client.get(reverse("profile"))
 
         self.assertContains(response, reverse("password_change"))
         self.assertContains(response, "Change Password")
 
     def test_get_password_change_page_renders_the_form(self):
+        """Test that the get password change page renders the form."""
         response = self.client.get(self.change_url)
 
         self.assertEqual(response.status_code, 200)
@@ -834,6 +916,7 @@ class PasswordChangeTests(TestCase):
         self.assertContains(response, "new_password2")
 
     def test_session_stays_authenticated_after_password_change(self):
+        """Test that the session stays authenticated after password change."""
         original_hash = self.client.session[HASH_SESSION_KEY]
 
         response = self.client.post(
@@ -850,6 +933,7 @@ class PasswordChangeTests(TestCase):
         self.assertEqual(self.client.get(reverse("profile")).status_code, 200)
 
     def test_anonymous_user_cannot_post_a_password_change(self):
+        """Test that the anonymous user cannot post a password change."""
         self.client.logout()
 
         response = self.client.post(
@@ -867,6 +951,7 @@ class PasswordChangeTests(TestCase):
         self.assertTrue(self.user.check_password("Str0ngPass!234"))
 
     def test_successful_change_shows_a_confirmation_message(self):
+        """Test that the successful change shows a confirmation message."""
         response = self.client.post(
             self.change_url,
             {
@@ -884,8 +969,12 @@ class PasswordChangeTests(TestCase):
             "Your password was changed successfully.",
         )
 
+
 class InactiveSessionAccessTests(TestCase):
+    """Test inactive session access."""
+
     def setUp(self):
+        """Set up the test data."""
         self.login_url = reverse("login")
         self.learner = User.objects.create_user(
             username="inactive-learner",
@@ -910,6 +999,7 @@ class InactiveSessionAccessTests(TestCase):
         )
 
     def assert_inactive_redirect(self, url, user):
+        """Assert that an inactive session is redirected to login."""
         self.client.force_login(user)
         User.objects.filter(pk=user.pk).update(is_active=False)
 
@@ -920,6 +1010,7 @@ class InactiveSessionAccessTests(TestCase):
         self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_deactivated_learner_is_redirected_from_role_protected_pages(self):
+        """Test that the deactivated learner is redirected from role protected pages."""
         for url in (
             reverse("learner_dashboard"),
             reverse("sandbox"),
@@ -935,6 +1026,7 @@ class InactiveSessionAccessTests(TestCase):
                 self.assert_inactive_redirect(url, self.learner)
 
     def test_deactivated_administrator_is_redirected_from_user_management(self):
+        """Test that the deactivated administrator is redirected from user management."""
         for url in (
             reverse("administrator_dashboard"),
             reverse("manage_users"),
@@ -947,6 +1039,7 @@ class InactiveSessionAccessTests(TestCase):
                 self.assert_inactive_redirect(url, self.administrator)
 
     def test_active_users_keep_their_existing_access(self):
+        """Test that the active users keep their existing access."""
         self.client.force_login(self.learner)
         self.assertEqual(self.client.get(reverse("sandbox")).status_code, 200)
 
@@ -954,6 +1047,7 @@ class InactiveSessionAccessTests(TestCase):
         self.assertEqual(self.client.get(reverse("manage_users")).status_code, 200)
 
     def test_deactivated_user_is_redirected_from_direct_login_pages(self):
+        """Test that the deactivated user is redirected from direct login pages."""
         for url in (
             reverse("dashboard"),
             reverse("profile"),
@@ -963,6 +1057,7 @@ class InactiveSessionAccessTests(TestCase):
                 self.assert_inactive_redirect(url, self.learner)
 
     def test_deactivated_learner_cannot_post_to_sandbox_or_lesson_check(self):
+        """Test that the deactivated learner cannot post to sandbox or lesson check."""
         for url, data in (
             (reverse("sandbox_execute"), {"sql": "SELECT 1"}),
             (reverse("lesson_check", args=["select-columns"]), {"sql": "SELECT 1"}),
@@ -980,8 +1075,12 @@ class InactiveSessionAccessTests(TestCase):
         self.assertFalse(QueryHistory.objects.exists())
         self.assertFalse(LessonProgress.objects.exists())
 
+
 class AccountCsrfTests(TestCase):
+    """Test account CSRF."""
+
     def setUp(self):
+        """Set up the test data."""
         self.client = Client(enforce_csrf_checks=True)
         self.user = User.objects.create_user(
             username="csrf-learner",
@@ -1009,12 +1108,14 @@ class AccountCsrfTests(TestCase):
         }
 
     def test_signup_rejects_post_without_token(self):
+        """Test that the signup rejects post without token."""
         response = self.client.post(reverse("signup"), self.signup_data)
 
         self.assertEqual(response.status_code, 403)
         self.assertFalse(User.objects.filter(username="jamuel").exists())
 
     def test_signup_rejects_invalid_token(self):
+        """Test that the signup rejects invalid token."""
         response = self.client.post(
             reverse("signup"),
             {**self.signup_data, "csrfmiddlewaretoken": "not-a-valid-token"},
@@ -1024,6 +1125,7 @@ class AccountCsrfTests(TestCase):
         self.assertFalse(User.objects.filter(username="jamuel").exists())
 
     def test_signup_accepts_valid_token(self):
+        """Test that the signup accepts valid token."""
         url = reverse("signup")
         response = post_with_csrf_token(self.client, url, url, self.signup_data)
 
@@ -1032,6 +1134,7 @@ class AccountCsrfTests(TestCase):
         self.assertEqual(user.role, User.Role.LEARNER)
 
     def test_login_rejects_post_without_token(self):
+        """Test that the login rejects post without token."""
         response = self.client.post(reverse("login"), self.login_data)
 
         self.assertEqual(response.status_code, 403)
@@ -1040,6 +1143,7 @@ class AccountCsrfTests(TestCase):
         self.assertIsNone(self.user.last_login)
 
     def test_login_accepts_valid_token(self):
+        """Test that the login accepts valid token."""
         response = post_with_csrf_token(
             self.client,
             reverse("login"),
@@ -1055,6 +1159,7 @@ class AccountCsrfTests(TestCase):
         self.assertEqual(int(self.client.session["_auth_user_id"]), self.user.pk)
 
     def test_logout_rejects_post_without_token(self):
+        """Test that the logout rejects post without token."""
         self.client.force_login(self.user)
 
         response = self.client.post(reverse("logout"))
@@ -1063,6 +1168,7 @@ class AccountCsrfTests(TestCase):
         self.assertIn("_auth_user_id", self.client.session)
 
     def test_logout_accepts_valid_token(self):
+        """Test that the logout accepts valid token."""
         self.client.force_login(self.user)
         response = post_with_csrf_token(
             self.client,
@@ -1075,6 +1181,7 @@ class AccountCsrfTests(TestCase):
         self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_profile_edit_rejects_post_without_token(self):
+        """Test that the profile edit rejects post without token."""
         self.client.force_login(self.user)
 
         response = self.client.post(reverse("profile_edit"), self.profile_data)
@@ -1086,6 +1193,7 @@ class AccountCsrfTests(TestCase):
         self.assertEqual(self.user.last_name, "One")
 
     def test_profile_edit_rejects_invalid_token(self):
+        """Test that the profile edit rejects invalid token."""
         self.client.force_login(self.user)
 
         response = self.client.post(
@@ -1100,6 +1208,7 @@ class AccountCsrfTests(TestCase):
         self.assertEqual(self.user.last_name, "One")
 
     def test_profile_edit_accepts_valid_token(self):
+        """Test that the profile edit accepts valid token."""
         self.client.force_login(self.user)
         response = post_with_csrf_token(
             self.client,
@@ -1112,18 +1221,22 @@ class AccountCsrfTests(TestCase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.email, "changed@example.com")
 
+
 class UserRoleConstraintTests(TestCase):
+    """Test user role constraint."""
+
     def test_invalid_role_is_rejected_at_database_level(self):
-        with self.assertRaises(IntegrityError):
-            with transaction.atomic():
-                User.objects.create_user(
-                    username="invalid-role",
-                    email="invalid-role@example.com",
-                    password="Str0ngPass!234",
-                    role="GUEST",
-                )
+        """Test that the invalid role is rejected at database level."""
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            User.objects.create_user(
+                username="invalid-role",
+                email="invalid-role@example.com",
+                password="Str0ngPass!234",
+                role="GUEST",
+            )
 
     def test_allowed_roles_are_accepted(self):
+        """Test that the allowed roles are accepted."""
         for role in User.Role.values:
             with self.subTest(role=role):
                 User.objects.create_user(
@@ -1134,6 +1247,7 @@ class UserRoleConstraintTests(TestCase):
                 )
 
     def test_role_and_active_index_is_declared(self):
+        """Test that the role and active index is declared."""
         index = next(
             index
             for index in User._meta.indexes

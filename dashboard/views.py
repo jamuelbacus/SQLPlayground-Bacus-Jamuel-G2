@@ -39,6 +39,7 @@ def dashboard_redirect(request):
 
 @role_required(CustomUser.Role.LEARNER)
 def learner_dashboard(request):
+    """Show the learner's progress and saved work."""
     completed = set(
         LessonProgress.objects.filter(
             user=request.user, completed_at__isnull=False
@@ -68,9 +69,7 @@ def learner_dashboard(request):
 def sandbox(request):
     """Free SQL practice against the isolated sample database."""
     default_sql = (
-        request.GET.get("sql")
-        or request.session.get("sandbox_sql")
-        or DEFAULT_SQL
+        request.GET.get("sql") or request.session.get("sandbox_sql") or DEFAULT_SQL
     )
     last_result = request.session.get(
         "sandbox_result",
@@ -165,9 +164,8 @@ def sandbox_execute(request):
 
 @role_required(CustomUser.Role.LEARNER)
 def saved_query_list(request):
-    paginator = Paginator(
-        request.user.saved_queries.select_related("user").all(), 10
-    )
+    """Show the learner's saved queries with pagination."""
+    paginator = Paginator(request.user.saved_queries.select_related("user").all(), 10)
     params = request.GET.copy()
     params.pop("page", None)
     page_obj = paginator.get_page(request.GET.get("page"))
@@ -185,9 +183,7 @@ def saved_query_list(request):
 @role_required(CustomUser.Role.LEARNER)
 def query_history_list(request):
     """Show the learner's full, paginated query history."""
-    paginator = Paginator(
-        request.user.query_history.select_related("user").all(), 10
-    )
+    paginator = Paginator(request.user.query_history.select_related("user").all(), 10)
     params = request.GET.copy()
     params.pop("page", None)
     page_obj = paginator.get_page(request.GET.get("page"))
@@ -204,6 +200,7 @@ def query_history_list(request):
 
 @role_required(CustomUser.Role.LEARNER)
 def saved_query_create(request):
+    """Create a saved query after validating its title and SQL."""
     if request.method == "POST":
         title = (request.POST.get("title") or "").strip()
         sql = (request.POST.get("sql") or "").strip()
@@ -239,12 +236,16 @@ def saved_query_create(request):
 
 @role_required(CustomUser.Role.LEARNER)
 def saved_query_detail(request, pk):
+    """Show one saved query owned by the learner."""
     saved_query = get_object_or_404(SavedQuery, pk=pk, user=request.user)
-    return render(request, "dashboard/saved_query_detail.html", {"saved_query": saved_query})
+    return render(
+        request, "dashboard/saved_query_detail.html", {"saved_query": saved_query}
+    )
 
 
 @role_required(CustomUser.Role.LEARNER)
 def saved_query_edit(request, pk):
+    """Edit a saved query owned by the learner."""
     saved_query = get_object_or_404(SavedQuery, pk=pk, user=request.user)
     if request.method == "POST":
         saved_query.title = (request.POST.get("title") or "").strip()
@@ -285,6 +286,7 @@ def saved_query_edit(request, pk):
 
 @role_required(CustomUser.Role.LEARNER)
 def saved_query_delete(request, pk):
+    """Delete a saved query owned by the learner."""
     saved_query = get_object_or_404(SavedQuery, pk=pk, user=request.user)
     if request.method == "POST":
         title = saved_query.title
@@ -300,11 +302,10 @@ def saved_query_delete(request, pk):
 
 @role_required(CustomUser.Role.ADMINISTRATOR)
 def administrator_dashboard(request):
+    """Show account totals and the newest users."""
     counts = CustomUser.objects.aggregate(
         total_learners=Count("id", filter=Q(role=CustomUser.Role.LEARNER)),
-        total_administrators=Count(
-            "id", filter=Q(role=CustomUser.Role.ADMINISTRATOR)
-        ),
+        total_administrators=Count("id", filter=Q(role=CustomUser.Role.ADMINISTRATOR)),
     )
     context = {
         "total_learners": counts["total_learners"],
@@ -391,13 +392,13 @@ def _locked_active_administrators():
 
 
 def _is_last_active_administrator(account, active_administrators=None):
+    """Return whether this account is the last active administrator."""
     if not account.is_administrator or not account.is_active:
         return False
     if active_administrators is None:
         active_administrators = _locked_active_administrators()
-    return (
-        any(admin.pk == account.pk for admin in active_administrators)
-        and not any(admin.pk != account.pk for admin in active_administrators)
+    return any(admin.pk == account.pk for admin in active_administrators) and not any(
+        admin.pk != account.pk for admin in active_administrators
     )
 
 
@@ -446,9 +447,7 @@ def user_edit(request, pk):
                     )
                 else:
                     form.save()
-                    messages.success(
-                        request, f"Account {target.username} was updated."
-                    )
+                    messages.success(request, f"Account {target.username} was updated.")
             if not removes_last_admin:
                 return redirect("manage_users")
         messages.error(request, "Please correct the errors below.")

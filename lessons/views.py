@@ -20,6 +20,7 @@ from .models import LessonProgress
 
 
 def _progress_state(user):
+    """Return the learner's lesson progress summary."""
     completed = set(
         LessonProgress.objects.filter(
             user=user, completed_at__isnull=False
@@ -28,17 +29,14 @@ def _progress_state(user):
     total = len(LESSONS)
     completed_count = len(completed)
     percent = round((completed_count / total) * 100) if total else 0
-    current = next(
-        (lesson for lesson in LESSONS if lesson.slug not in completed), None
-    )
+    current = next((lesson for lesson in LESSONS if lesson.slug not in completed), None)
     return completed, completed_count, total, percent, current
 
 
 @role_required(CustomUser.Role.LEARNER)
 def lesson_index(request):
-    completed, completed_count, total, percent, current = _progress_state(
-        request.user
-    )
+    """Show all lessons grouped by level."""
+    completed, completed_count, total, percent, current = _progress_state(request.user)
     levels = []
     for level in LEVELS:
         levels.append(
@@ -48,8 +46,7 @@ def lesson_index(request):
                     {
                         "lesson": lesson,
                         "completed": lesson.slug in completed,
-                        "current": current is not None
-                        and lesson.slug == current.slug,
+                        "current": current is not None and lesson.slug == current.slug,
                     }
                     for lesson in lessons_for_level(level)
                 ],
@@ -70,6 +67,7 @@ def lesson_index(request):
 
 @role_required(CustomUser.Role.LEARNER)
 def lesson_detail(request, slug):
+    """Show one lesson, its saved SQL, and its last result."""
     lesson = LESSONS_BY_SLUG.get(slug)
     if lesson is None:
         raise Http404("Lesson not found")
@@ -83,9 +81,7 @@ def lesson_detail(request, slug):
         "lessons/detail.html",
         {
             "lesson": lesson,
-            "editor_sql": request.session.get(
-                f"lesson_sql_{slug}", lesson.starter_sql
-            ),
+            "editor_sql": request.session.get(f"lesson_sql_{slug}", lesson.starter_sql),
             "result": request.session.get(f"lesson_result_{slug}"),
             "completed": bool(progress and progress.completed_at),
             "attempts": progress.attempts if progress else 0,
@@ -96,6 +92,7 @@ def lesson_detail(request, slug):
 
 @role_required(CustomUser.Role.LEARNER)
 def lesson_check(request, slug):
+    """Check one submitted SQL answer and save the result."""
     lesson = LESSONS_BY_SLUG.get(slug)
     if lesson is None:
         raise Http404("Lesson not found")
