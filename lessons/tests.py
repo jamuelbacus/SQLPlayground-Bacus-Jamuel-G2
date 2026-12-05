@@ -11,7 +11,7 @@ from django.utils.html import escape
 
 from lessons.curriculum import LESSONS, LESSONS_BY_SLUG, lessons_for_level, next_lesson
 from lessons.engine import (
-    MAX_ROWS,
+    MAXIMUM_ROWS,
     QueryError,
     QueryResult,
     _authorizer,
@@ -115,10 +115,10 @@ class RunQueryTests(SimpleTestCase):
             ") SELECT n FROM nums"
         )
 
-        self.assertEqual(len(result.rows), MAX_ROWS)
+        self.assertEqual(len(result.rows), MAXIMUM_ROWS)
         self.assertTrue(result.truncated)
 
-    @patch("lessons.engine.MAX_SECONDS", 0.01)
+    @patch("lessons.engine.MAXIMUM_SECONDS", 0.01)
     def test_slow_query_times_out(self):
         """Test that the slow query times out."""
         with self.assertRaisesMessage(QueryError, "took too long"):

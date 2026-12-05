@@ -12,22 +12,22 @@ from PIL import Image
 
 from .models import CustomUser
 
-MAX_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024
-MAX_PROFILE_PHOTO_DIMENSION = 2000
+MAXIMUM_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024
+MAXIMUM_PROFILE_PHOTO_DIMENSION = 2000
 
 
 def validate_profile_photo(photo):
     """Apply the application's explicit profile-photo limits to new uploads."""
     if not isinstance(photo, UploadedFile):
         return photo
-    if photo.size > MAX_PROFILE_PHOTO_BYTES:
+    if photo.size > MAXIMUM_PROFILE_PHOTO_BYTES:
         raise ValidationError("Profile photo must be 2 MB or smaller.")
     try:
         with Image.open(photo) as image:
             width, height = image.size
     finally:
         photo.seek(0)
-    if max(width, height) > MAX_PROFILE_PHOTO_DIMENSION:
+    if max(width, height) > MAXIMUM_PROFILE_PHOTO_DIMENSION:
         raise ValidationError("Profile photo dimensions must not exceed 2000 pixels.")
     return photo
 

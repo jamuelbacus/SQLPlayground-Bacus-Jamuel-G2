@@ -5,7 +5,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from dashboard.models import QueryHistory, SavedQuery
-from lessons.engine import MAX_SQL_LENGTH, TOO_LONG_SQL_MESSAGE
+from lessons.engine import MAXIMUM_SQL_LENGTH, TOO_LONG_SQL_MESSAGE
 from lessons.tests_engine import (
     AUTHORIZER_REJECTION,
     CTE_WRITE_STATEMENTS,
@@ -316,7 +316,7 @@ class SqlSubmissionValidationTests(TestCase):
 
     def test_sandbox_reports_overlength_sql_with_stable_message(self):
         """Test that the sandbox reports overlength sql with stable message."""
-        sql = "SELECT " + "x" * (MAX_SQL_LENGTH - len("SELECT ") + 1)
+        sql = "SELECT " + "x" * (MAXIMUM_SQL_LENGTH - len("SELECT ") + 1)
 
         response = self.client.post(
             reverse("sandbox_execute"), {"sql": sql}, follow=True

@@ -6,8 +6,8 @@ from django.test import SimpleTestCase
 from lessons import engine
 from lessons.engine import (
     BLANK_SQL_MESSAGE,
-    MAX_ROWS,
-    MAX_SQL_LENGTH,
+    MAXIMUM_ROWS,
+    MAXIMUM_SQL_LENGTH,
     MULTIPLE_STATEMENTS_MESSAGE,
     NON_SELECT_SQL_MESSAGE,
     READ_ONLY_DENIED_MESSAGE,
@@ -23,17 +23,17 @@ class SqlValidationTests(SimpleTestCase):
 
     def test_exact_length_boundary_is_accepted_before_scan(self):
         """Test that the exact length boundary is accepted before scan."""
-        sql = "SELECT " + "x" * (MAX_SQL_LENGTH - len("SELECT "))
+        sql = "SELECT " + "x" * (MAXIMUM_SQL_LENGTH - len("SELECT "))
 
         with patch("lessons.engine._sql_code", wraps=engine._sql_code) as scanner:
             validate_read_only_sql(sql)
 
-        self.assertEqual(len(sql), MAX_SQL_LENGTH)
+        self.assertEqual(len(sql), MAXIMUM_SQL_LENGTH)
         scanner.assert_called_once_with(sql)
 
     def test_overlength_is_rejected_before_scan(self):
         """Test that the overlength is rejected before scan."""
-        sql = "SELECT " + "x" * (MAX_SQL_LENGTH - len("SELECT ") + 1)
+        sql = "SELECT " + "x" * (MAXIMUM_SQL_LENGTH - len("SELECT ") + 1)
 
         with (
             patch("lessons.engine._sql_code", wraps=engine._sql_code) as scanner,
@@ -41,7 +41,7 @@ class SqlValidationTests(SimpleTestCase):
         ):
             validate_read_only_sql(sql)
 
-        self.assertEqual(len(sql), MAX_SQL_LENGTH + 1)
+        self.assertEqual(len(sql), MAXIMUM_SQL_LENGTH + 1)
         scanner.assert_not_called()
 
     def test_blank_and_comment_only_sql_are_rejected(self):
@@ -276,4 +276,4 @@ class SqlWriteRejectionTests(SimpleTestCase):
             ") SELECT n FROM nums"
         )
 
-        self.assertEqual(len(result.rows), MAX_ROWS)
+        self.assertEqual(len(result.rows), MAXIMUM_ROWS)

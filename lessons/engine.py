@@ -11,10 +11,10 @@ import sqlite3
 import time
 from typing import NamedTuple
 
-MAX_ROWS = 200
-MAX_SECONDS = 1.0
-MAX_STEPS = 1_000_000
-MAX_SQL_LENGTH = 5000
+MAXIMUM_ROWS = 200
+MAXIMUM_SECONDS = 1.0
+MAXIMUM_STEPS = 1_000_000
+MAXIMUM_SQL_LENGTH = 5000
 
 BLANK_SQL_MESSAGE = "Please enter a SQL statement."
 TOO_LONG_SQL_MESSAGE = "SQL query is too long."
@@ -277,7 +277,7 @@ def validate_read_only_sql(sql: str) -> None:
     text = (sql or "").strip()
     if not text:
         raise QueryError(BLANK_SQL_MESSAGE)
-    if len(text) > MAX_SQL_LENGTH:
+    if len(text) > MAXIMUM_SQL_LENGTH:
         raise QueryError(TOO_LONG_SQL_MESSAGE)
 
     code = _sql_code(text)
@@ -306,7 +306,7 @@ def run_query(sql: str) -> QueryResult:
             """Stop the query when it exceeds the time or step limit."""
             nonlocal steps, timed_out
             steps += 1
-            if time.monotonic() - started > MAX_SECONDS or steps > MAX_STEPS:
+            if time.monotonic() - started > MAXIMUM_SECONDS or steps > MAXIMUM_STEPS:
                 timed_out = True
                 return 1
             return 0
@@ -320,7 +320,7 @@ def run_query(sql: str) -> QueryResult:
         try:
             cursor = connection.execute(text)
             columns = [item[0] for item in (cursor.description or [])]
-            rows = cursor.fetchmany(MAX_ROWS + 1)
+            rows = cursor.fetchmany(MAXIMUM_ROWS + 1)
         except sqlite3.OperationalError as exc:
             if timed_out:
                 raise QueryTimeout(
@@ -338,9 +338,9 @@ def run_query(sql: str) -> QueryResult:
     finally:
         connection.close()
 
-    truncated = len(rows) > MAX_ROWS
+    truncated = len(rows) > MAXIMUM_ROWS
     if truncated:
-        rows = rows[:MAX_ROWS]
+        rows = rows[:MAXIMUM_ROWS]
     return QueryResult(columns, [tuple(row) for row in rows], truncated)
 
 
