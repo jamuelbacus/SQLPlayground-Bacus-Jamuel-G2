@@ -48,6 +48,7 @@ class AccountLoginView(LoginView):
     redirect_authenticated_user = True
 
     def form_valid(self, form):
+        """Set the session lifetime from the remember-me choice."""
         response = super().form_valid(form)
         if form.cleaned_data.get("remember_me"):
             self.request.session.set_expiry(60 * 60 * 24 * 30)
@@ -62,6 +63,7 @@ class AccountLogoutView(LogoutView):
     next_page = reverse_lazy("login")
 
     def post(self, request, *args, **kwargs):
+        """Show a logout message, then end the session."""
         messages.success(request, "You have been logged out.")
         return super().post(request, *args, **kwargs)
 

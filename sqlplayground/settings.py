@@ -9,19 +9,18 @@ import os
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
-
 from dotenv import load_dotenv
 
-# Build paths inside the project like this: BASE_DIR / "subdir".
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Load variables from the .env file in the project root.
 load_dotenv(BASE_DIR / ".env")
 
 
 def env_list(name, default=""):
     """Return a comma-separated environment variable as a clean list."""
-    return [item.strip() for item in os.getenv(name, default).split(",") if item.strip()]
+    return [
+        item.strip() for item in os.getenv(name, default).split(",") if item.strip()
+    ]
 
 
 REQUIRED_ENV_VARS = ("SECRET_KEY", "DB_USER", "DB_PASSWORD", "DB_HOST")
@@ -57,8 +56,6 @@ DEBUG = os.getenv("DEBUG", "False").lower() == "true"
 ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "127.0.0.1,localhost")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 
-
-# Application definition
 
 INSTALLED_APPS = [
     "django.contrib.auth",
@@ -101,7 +98,6 @@ TEMPLATES = [
 WSGI_APPLICATION = "sqlplayground.wsgi.application"
 
 
-# Database
 # Supabase is PostgreSQL, so the standard PostgreSQL backend is used.
 
 DATABASES = {
@@ -116,8 +112,6 @@ DATABASES = {
     }
 }
 
-
-# Password validation
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -135,8 +129,6 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
-# Internationalization
-
 LANGUAGE_CODE = "en-us"
 
 TIME_ZONE = "Asia/Manila"
@@ -146,23 +138,14 @@ USE_I18N = True
 USE_TZ = True
 
 
-# Static files (CSS, JavaScript, images)
-# https://docs.djangoproject.com/en/6.1/howto/static-files/
-
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 
-# Media files (user-uploaded profile photos)
-# https://docs.djangoproject.com/en/6.1/topics/files/
-
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
-
-# Email
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
 MAILERS = {
     "default": {
@@ -170,8 +153,6 @@ MAILERS = {
     },
 }
 
-
-# Authentication
 
 AUTH_USER_MODEL = "accounts.CustomUser"
 LOGIN_URL = "login"

@@ -12,7 +12,7 @@ Production settings are unchanged. Django uses an in-memory SQLite database
 for the test run.
 """
 
-from .settings import *  # noqa: F401,F403
+from .settings import *
 
 DATABASES = {
     "default": {

@@ -39,6 +39,7 @@ def dashboard_redirect(request):
 
 @role_required(CustomUser.Role.LEARNER)
 def learner_dashboard(request):
+    """Show the learner's progress and saved work."""
     completed = set(
         LessonProgress.objects.filter(
             user=request.user, completed_at__isnull=False
@@ -68,9 +69,7 @@ def learner_dashboard(request):
 def sandbox(request):
     """Free SQL practice against the isolated sample database."""
     default_sql = (
-        request.GET.get("sql")
-        or request.session.get("sandbox_sql")
-        or DEFAULT_SQL
+        request.GET.get("sql") or request.session.get("sandbox_sql") or DEFAULT_SQL
     )
     last_result = request.session.get(
         "sandbox_result",
@@ -94,6 +93,31 @@ def sandbox(request):
     return render(request, "dashboard/sandbox.html", context)
 
 
+def _empty_query_result(error, message):
+    """Return a sandbox result with no rows and the given error and message."""
+    return {
+        "success": False,
+        "columns": [],
+        "rows": [],
+        "row_count": 0,
+        "truncated": False,
+        "error": error,
+        "message": message,
+    }
+
+
+def _record_query_history(user, sql, status, error_message="", row_count=0):
+    """Store one query attempt for the user in a single transaction."""
+    with transaction.atomic():
+        QueryHistory.objects.create(
+            user=user,
+            sql=sql,
+            status=status,
+            error_message=error_message,
+            row_count=row_count,
+        )
+
+
 @role_required(CustomUser.Role.LEARNER)
 def sandbox_execute(request):
     """Run one SELECT in the sandbox and keep the result for the next page."""
@@ -106,56 +130,28 @@ def sandbox_execute(request):
     form = SqlSubmissionForm({"sql": sql})
     if not form.is_valid():
         error = form.errors["sql"][0]
-        QueryHistory.objects.create(
-            user=request.user,
-            sql=sql,
-            status="error",
-            error_message=error,
+        _record_query_history(request.user, sql, "error", error_message=error)
+        request.session["sandbox_result"] = _empty_query_result(
+            error, "Your query could not run."
         )
-        request.session["sandbox_result"] = {
-            "success": False,
-            "columns": [],
-            "rows": [],
-            "row_count": 0,
-            "truncated": False,
-            "error": error,
-            "message": "Your query could not run.",
-        }
         return redirect("sandbox")
 
     try:
         result = run_query(form.cleaned_data["sql"])
-    except QueryError as exc:
-        with transaction.atomic():
-            QueryHistory.objects.create(
-                user=request.user,
-                sql=sql,
-                status="error",
-                error_message=str(exc),
-            )
-        request.session["sandbox_result"] = {
-            "success": False,
-            "columns": [],
-            "rows": [],
-            "row_count": 0,
-            "truncated": False,
-            "error": str(exc),
-            "message": "Your query could not run.",
-        }
+    except QueryError as exception:
+        _record_query_history(request.user, sql, "error", error_message=str(exception))
+        request.session["sandbox_result"] = _empty_query_result(
+            str(exception), "Your query could not run."
+        )
         return redirect("sandbox")
 
-    with transaction.atomic():
-        QueryHistory.objects.create(
-            user=request.user,
-            sql=sql,
-            status="success",
-            row_count=len(result.rows),
-        )
+    row_count = len(result.rows)
+    _record_query_history(request.user, sql, "success", row_count=row_count)
     request.session["sandbox_result"] = {
         "success": True,
         "columns": result.columns,
         "rows": result.rows,
-        "row_count": len(result.rows),
+        "row_count": row_count,
         "truncated": result.truncated,
         "error": "",
         "message": "Query executed successfully.",
@@ -165,9 +161,8 @@ def sandbox_execute(request):
 
 @role_required(CustomUser.Role.LEARNER)
 def saved_query_list(request):
-    paginator = Paginator(
-        request.user.saved_queries.select_related("user").all(), 10
-    )
+    """Show the learner's saved queries with pagination."""
+    paginator = Paginator(request.user.saved_queries.select_related("user").all(), 10)
     params = request.GET.copy()
     params.pop("page", None)
     page_obj = paginator.get_page(request.GET.get("page"))
@@ -185,9 +180,7 @@ def saved_query_list(request):
 @role_required(CustomUser.Role.LEARNER)
 def query_history_list(request):
     """Show the learner's full, paginated query history."""
-    paginator = Paginator(
-        request.user.query_history.select_related("user").all(), 10
-    )
+    paginator = Paginator(request.user.query_history.select_related("user").all(), 10)
     params = request.GET.copy()
     params.pop("page", None)
     page_obj = paginator.get_page(request.GET.get("page"))
@@ -204,6 +197,7 @@ def query_history_list(request):
 
 @role_required(CustomUser.Role.LEARNER)
 def saved_query_create(request):
+    """Create a saved query after validating its title and SQL."""
     if request.method == "POST":
         title = (request.POST.get("title") or "").strip()
         sql = (request.POST.get("sql") or "").strip()
@@ -239,12 +233,16 @@ def saved_query_create(request):
 
 @role_required(CustomUser.Role.LEARNER)
 def saved_query_detail(request, pk):
+    """Show one saved query owned by the learner."""
     saved_query = get_object_or_404(SavedQuery, pk=pk, user=request.user)
-    return render(request, "dashboard/saved_query_detail.html", {"saved_query": saved_query})
+    return render(
+        request, "dashboard/saved_query_detail.html", {"saved_query": saved_query}
+    )
 
 
 @role_required(CustomUser.Role.LEARNER)
 def saved_query_edit(request, pk):
+    """Edit a saved query owned by the learner."""
     saved_query = get_object_or_404(SavedQuery, pk=pk, user=request.user)
     if request.method == "POST":
         saved_query.title = (request.POST.get("title") or "").strip()
@@ -285,6 +283,7 @@ def saved_query_edit(request, pk):
 
 @role_required(CustomUser.Role.LEARNER)
 def saved_query_delete(request, pk):
+    """Delete a saved query owned by the learner."""
     saved_query = get_object_or_404(SavedQuery, pk=pk, user=request.user)
     if request.method == "POST":
         title = saved_query.title
@@ -300,11 +299,10 @@ def saved_query_delete(request, pk):
 
 @role_required(CustomUser.Role.ADMINISTRATOR)
 def administrator_dashboard(request):
+    """Show account totals and the newest users."""
     counts = CustomUser.objects.aggregate(
         total_learners=Count("id", filter=Q(role=CustomUser.Role.LEARNER)),
-        total_administrators=Count(
-            "id", filter=Q(role=CustomUser.Role.ADMINISTRATOR)
-        ),
+        total_administrators=Count("id", filter=Q(role=CustomUser.Role.ADMINISTRATOR)),
     )
     context = {
         "total_learners": counts["total_learners"],
@@ -391,13 +389,13 @@ def _locked_active_administrators():
 
 
 def _is_last_active_administrator(account, active_administrators=None):
+    """Return whether this account is the last active administrator."""
     if not account.is_administrator or not account.is_active:
         return False
     if active_administrators is None:
         active_administrators = _locked_active_administrators()
-    return (
-        any(admin.pk == account.pk for admin in active_administrators)
-        and not any(admin.pk != account.pk for admin in active_administrators)
+    return any(admin.pk == account.pk for admin in active_administrators) and not any(
+        admin.pk != account.pk for admin in active_administrators
     )
 
 
@@ -414,6 +412,38 @@ def _locked_target(target, active_administrators):
     return locked_target
 
 
+def _disable_protected_user_fields(form, editing_self, target):
+    """Disable the role and active fields that the editor must not change."""
+    if editing_self or target.is_superuser:
+        form.fields["role"].disabled = True
+    if editing_self:
+        form.fields["is_active"].disabled = True
+
+
+def _apply_user_edit(form, target, request):
+    """Save a valid edit, or add an error when the last admin is removed.
+
+    The success message is shown inside the transaction so a failure in the
+    message layer rolls the edit back.
+    """
+    new_role = form.cleaned_data["role"]
+    new_active = form.cleaned_data["is_active"]
+    with transaction.atomic():
+        active_administrators = list(_locked_active_administrators())
+        locked_target = _locked_target(target, active_administrators)
+        removes_last_admin = (
+            locked_target.is_administrator
+            and (new_role != CustomUser.Role.ADMINISTRATOR or not new_active)
+            and _is_last_active_administrator(locked_target, active_administrators)
+        )
+        if removes_last_admin:
+            form.add_error(None, "At least one active administrator must remain.")
+        else:
+            form.save()
+            messages.success(request, f"Account {target.username} was updated.")
+    return not removes_last_admin
+
+
 @role_required(CustomUser.Role.ADMINISTRATOR)
 def user_edit(request, pk):
     """Update an account's details, role, and active status."""
@@ -422,42 +452,14 @@ def user_edit(request, pk):
 
     if request.method == "POST":
         form = AdminUserEditForm(request.POST, instance=target)
-        if editing_self or target.is_superuser:
-            form.fields["role"].disabled = True
-        if editing_self:
-            form.fields["is_active"].disabled = True
+        _disable_protected_user_fields(form, editing_self, target)
 
-        if form.is_valid():
-            new_role = form.cleaned_data["role"]
-            new_active = form.cleaned_data["is_active"]
-            with transaction.atomic():
-                active_administrators = list(_locked_active_administrators())
-                locked_target = _locked_target(target, active_administrators)
-                removes_last_admin = (
-                    locked_target.is_administrator
-                    and (new_role != CustomUser.Role.ADMINISTRATOR or not new_active)
-                    and _is_last_active_administrator(
-                        locked_target, active_administrators
-                    )
-                )
-                if removes_last_admin:
-                    form.add_error(
-                        None, "At least one active administrator must remain."
-                    )
-                else:
-                    form.save()
-                    messages.success(
-                        request, f"Account {target.username} was updated."
-                    )
-            if not removes_last_admin:
-                return redirect("manage_users")
+        if form.is_valid() and _apply_user_edit(form, target, request):
+            return redirect("manage_users")
         messages.error(request, "Please correct the errors below.")
     else:
         form = AdminUserEditForm(instance=target)
-        if editing_self or target.is_superuser:
-            form.fields["role"].disabled = True
-        if editing_self:
-            form.fields["is_active"].disabled = True
+        _disable_protected_user_fields(form, editing_self, target)
 
     return render(
         request,

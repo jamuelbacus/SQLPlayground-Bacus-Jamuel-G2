@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from django import forms
 from django.contrib.auth.forms import (
     AuthenticationForm,
@@ -10,22 +12,22 @@ from PIL import Image
 
 from .models import CustomUser
 
-MAX_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024
-MAX_PROFILE_PHOTO_DIMENSION = 2000
+MAXIMUM_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024
+MAXIMUM_PROFILE_PHOTO_DIMENSION = 2000
 
 
 def validate_profile_photo(photo):
     """Apply the application's explicit profile-photo limits to new uploads."""
     if not isinstance(photo, UploadedFile):
         return photo
-    if photo.size > MAX_PROFILE_PHOTO_BYTES:
+    if photo.size > MAXIMUM_PROFILE_PHOTO_BYTES:
         raise ValidationError("Profile photo must be 2 MB or smaller.")
     try:
         with Image.open(photo) as image:
             width, height = image.size
     finally:
         photo.seek(0)
-    if max(width, height) > MAX_PROFILE_PHOTO_DIMENSION:
+    if max(width, height) > MAXIMUM_PROFILE_PHOTO_DIMENSION:
         raise ValidationError("Profile photo dimensions must not exceed 2000 pixels.")
     return photo
 
@@ -65,6 +67,8 @@ class SignUpForm(UserCreationForm):
     )
 
     class Meta:
+        """Configure the signup form fields."""
+
         model = CustomUser
         fields = (
             "first_name",
@@ -76,6 +80,7 @@ class SignUpForm(UserCreationForm):
         )
 
     def __init__(self, *args, **kwargs):
+        """Style the signup fields and set their attributes."""
         super().__init__(*args, **kwargs)
         username = self.fields["username"]
         username.widget.attrs.update(
@@ -95,18 +100,21 @@ class SignUpForm(UserCreationForm):
                 field.widget.attrs.setdefault("class", "form-input")
 
     def clean_username(self):
+        """Reject a username that already exists."""
         username = self.cleaned_data["username"].strip()
         if CustomUser.objects.filter(username__iexact=username).exists():
             raise ValidationError("This username is already taken.")
         return username
 
     def clean_email(self):
+        """Normalize the email and reject a duplicate."""
         email = self.cleaned_data["email"].strip().lower()
         if CustomUser.objects.filter(email__iexact=email).exists():
             raise ValidationError("An account with this email address already exists.")
         return email
 
     def save(self, commit=True):
+        """Create the learner account from the form data."""
         user = super().save(commit=False)
         user.first_name = self.cleaned_data["first_name"].strip()
         user.last_name = self.cleaned_data["last_name"].strip()
@@ -120,10 +128,9 @@ class SignUpForm(UserCreationForm):
 class AccountLoginForm(AuthenticationForm):
     """Login form with a single, clear invalid-credentials message."""
 
-    error_messages = {
+    error_messages: ClassVar[dict] = {
         "invalid_login": (
-            "Invalid username or password. Please check your credentials "
-            "and try again."
+            "Invalid username or password. Please check your credentials and try again."
         ),
         "inactive": "This account is inactive.",
     }
@@ -133,6 +140,7 @@ class AccountLoginForm(AuthenticationForm):
     )
 
     def __init__(self, *args, **kwargs):
+        """Style the login fields and set their attributes."""
         super().__init__(*args, **kwargs)
         self.fields["username"].label = "Username or email"
         self.fields["username"].widget.attrs.update(
@@ -147,6 +155,7 @@ class AccountLoginForm(AuthenticationForm):
                 field.widget.attrs.setdefault("class", "form-input")
 
     def clean(self):
+        """Allow a username or an email address as the login."""
         identifier = self.cleaned_data.get("username")
         if identifier:
             is_username = CustomUser.objects.filter(username=identifier).exists()
@@ -161,9 +170,11 @@ class ProfileForm(forms.ModelForm):
     """Form used by a logged-in user to update their own profile."""
 
     class Meta:
+        """Configure the profile form fields and widgets."""
+
         model = CustomUser
         fields = ("first_name", "last_name", "email", "contact_number", "profile_photo")
-        widgets = {
+        widgets: ClassVar[dict] = {
             "first_name": forms.TextInput(attrs={"placeholder": "First name"}),
             "last_name": forms.TextInput(attrs={"placeholder": "Last name"}),
             "email": forms.EmailInput(attrs={"placeholder": "you@example.com"}),
@@ -172,12 +183,13 @@ class ProfileForm(forms.ModelForm):
             ),
             "profile_photo": forms.ClearableFileInput(attrs={"accept": "image/*"}),
         }
-        labels = {
+        labels: ClassVar[dict] = {
             "profile_photo": "Profile photo",
             "contact_number": "Contact number",
         }
 
     def __init__(self, *args, **kwargs):
+        """Style the profile fields and remember the old photo."""
         super().__init__(*args, **kwargs)
         self.fields["first_name"].required = True
         self.fields["last_name"].required = True
@@ -191,13 +203,17 @@ class ProfileForm(forms.ModelForm):
         )
 
     def clean_email(self):
+        """Normalize the email and reject another user's email."""
         email = self.cleaned_data["email"].strip().lower()
-        duplicates = CustomUser.objects.filter(email__iexact=email).exclude(pk=self.instance.pk)
+        duplicates = CustomUser.objects.filter(email__iexact=email).exclude(
+            pk=self.instance.pk
+        )
         if duplicates.exists():
             raise ValidationError("An account with this email address already exists.")
         return email
 
     def save(self, commit=True):
+        """Save the profile and delete a replaced photo."""
         old_name = self._old_profile_photo_name
         user = super().save(commit=commit)
         new_name = user.profile_photo.name
@@ -206,6 +222,7 @@ class ProfileForm(forms.ModelForm):
         return user
 
     def clean_profile_photo(self):
+        """Apply the profile photo limits to the upload."""
         return validate_profile_photo(self.cleaned_data["profile_photo"])
 
 
@@ -213,6 +230,7 @@ class AccountPasswordChangeForm(PasswordChangeForm):
     """Password change form styled like the project's other account forms."""
 
     def __init__(self, *args, **kwargs):
+        """Style the password change fields."""
         super().__init__(*args, **kwargs)
         self.fields["old_password"].widget.attrs.update(
             {"autocomplete": "current-password", "autofocus": True}

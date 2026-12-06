@@ -6,6 +6,7 @@ class _CsrfFormParser(HTMLParser):
     """Find the CSRF token in the form that posts to a given URL."""
 
     def __init__(self, current_url, target_url):
+        """Store the current and target URLs and reset the parser state."""
         super().__init__(convert_charrefs=True)
         self.current_url = current_url
         self.target_url = target_url
@@ -14,6 +15,7 @@ class _CsrfFormParser(HTMLParser):
         self._token_depth = None
 
     def handle_starttag(self, tag, attrs):
+        """Read the CSRF token from a form input."""
         if tag == "form":
             self._form_depth += 1
             attributes = dict(attrs)
@@ -32,13 +34,11 @@ class _CsrfFormParser(HTMLParser):
 
         if tag == "input" and self._form_depth == self._token_depth:
             attributes = dict(attrs)
-            if (
-                attributes.get("name") == "csrfmiddlewaretoken"
-                and self.token is None
-            ):
+            if attributes.get("name") == "csrfmiddlewaretoken" and self.token is None:
                 self.token = attributes.get("value")
 
     def handle_endtag(self, tag):
+        """Track the end of a form element."""
         if tag == "form":
             if self._token_depth == self._form_depth:
                 self._token_depth = None

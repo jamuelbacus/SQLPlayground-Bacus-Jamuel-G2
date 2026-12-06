@@ -20,6 +20,7 @@ from .models import LessonProgress
 
 
 def _progress_state(user):
+    """Return the learner's lesson progress summary."""
     completed = set(
         LessonProgress.objects.filter(
             user=user, completed_at__isnull=False
@@ -28,17 +29,14 @@ def _progress_state(user):
     total = len(LESSONS)
     completed_count = len(completed)
     percent = round((completed_count / total) * 100) if total else 0
-    current = next(
-        (lesson for lesson in LESSONS if lesson.slug not in completed), None
-    )
+    current = next((lesson for lesson in LESSONS if lesson.slug not in completed), None)
     return completed, completed_count, total, percent, current
 
 
 @role_required(CustomUser.Role.LEARNER)
 def lesson_index(request):
-    completed, completed_count, total, percent, current = _progress_state(
-        request.user
-    )
+    """Show all lessons grouped by level."""
+    completed, completed_count, total, percent, current = _progress_state(request.user)
     levels = []
     for level in LEVELS:
         levels.append(
@@ -48,8 +46,7 @@ def lesson_index(request):
                     {
                         "lesson": lesson,
                         "completed": lesson.slug in completed,
-                        "current": current is not None
-                        and lesson.slug == current.slug,
+                        "current": current is not None and lesson.slug == current.slug,
                     }
                     for lesson in lessons_for_level(level)
                 ],
@@ -70,6 +67,7 @@ def lesson_index(request):
 
 @role_required(CustomUser.Role.LEARNER)
 def lesson_detail(request, slug):
+    """Show one lesson, its saved SQL, and its last result."""
     lesson = LESSONS_BY_SLUG.get(slug)
     if lesson is None:
         raise Http404("Lesson not found")
@@ -83,9 +81,7 @@ def lesson_detail(request, slug):
         "lessons/detail.html",
         {
             "lesson": lesson,
-            "editor_sql": request.session.get(
-                f"lesson_sql_{slug}", lesson.starter_sql
-            ),
+            "editor_sql": request.session.get(f"lesson_sql_{slug}", lesson.starter_sql),
             "result": request.session.get(f"lesson_result_{slug}"),
             "completed": bool(progress and progress.completed_at),
             "attempts": progress.attempts if progress else 0,
@@ -94,8 +90,61 @@ def lesson_detail(request, slug):
     )
 
 
+def _empty_lesson_result():
+    """Return a lesson result with no rows and no error."""
+    return {
+        "passed": False,
+        "message": "",
+        "columns": [],
+        "rows": [],
+        "row_count": 0,
+        "truncated": False,
+        "error": "",
+    }
+
+
+def _record_lesson_attempt(user, slug):
+    """Create or update the lesson progress and count one attempt."""
+    progress, _ = LessonProgress.objects.get_or_create(user=user, lesson_slug=slug)
+    LessonProgress.objects.filter(pk=progress.pk).update(
+        attempts=F("attempts") + 1,
+        updated_at=timezone.now(),
+    )
+    progress.refresh_from_db()
+    return progress
+
+
+def _result_from_query(actual, expected, lesson):
+    """Return a lesson result that compares the learner and reference rows."""
+    passed = results_match(actual, expected, lesson.ordered)
+    if passed:
+        message = lesson.success_message
+    else:
+        message = "Not quite yet. Compare your rows with the task and try again."
+    return {
+        "passed": passed,
+        "message": message,
+        "columns": actual.columns,
+        "rows": actual.rows,
+        "row_count": len(actual.rows),
+        "truncated": actual.truncated,
+        "error": "",
+    }
+
+
+def _mark_lesson_complete(progress):
+    """Set the lesson completion time and refresh the progress row."""
+    now = timezone.now()
+    LessonProgress.objects.filter(pk=progress.pk).update(
+        completed_at=now,
+        updated_at=now,
+    )
+    progress.refresh_from_db()
+
+
 @role_required(CustomUser.Role.LEARNER)
 def lesson_check(request, slug):
+    """Check one submitted SQL answer and save the result."""
     lesson = LESSONS_BY_SLUG.get(slug)
     if lesson is None:
         raise Http404("Lesson not found")
@@ -106,24 +155,8 @@ def lesson_check(request, slug):
     form = SqlSubmissionForm({"sql": sql})
 
     with transaction.atomic():
-        progress, _ = LessonProgress.objects.get_or_create(
-            user=request.user, lesson_slug=slug
-        )
-        LessonProgress.objects.filter(pk=progress.pk).update(
-            attempts=F("attempts") + 1,
-            updated_at=timezone.now(),
-        )
-        progress.refresh_from_db()
-
-        result = {
-            "passed": False,
-            "message": "",
-            "columns": [],
-            "rows": [],
-            "row_count": 0,
-            "truncated": False,
-            "error": "",
-        }
+        progress = _record_lesson_attempt(request.user, slug)
+        result = _empty_lesson_result()
 
         if not form.is_valid():
             result["error"] = form.errors["sql"][0]
@@ -132,31 +165,12 @@ def lesson_check(request, slug):
             try:
                 actual = run_query(form.cleaned_data["sql"])
                 expected = run_query(lesson.reference_sql)
-                passed = results_match(actual, expected, lesson.ordered)
-                result.update(
-                    {
-                        "passed": passed,
-                        "message": lesson.success_message
-                        if passed
-                        else (
-                            "Not quite yet. Compare your rows with the task "
-                            "and try again."
-                        ),
-                        "columns": actual.columns,
-                        "rows": actual.rows,
-                        "row_count": len(actual.rows),
-                        "truncated": actual.truncated,
-                    }
-                )
-                if passed and progress.completed_at is None:
-                    LessonProgress.objects.filter(pk=progress.pk).update(
-                        completed_at=timezone.now(),
-                        updated_at=timezone.now(),
-                    )
-                    progress.refresh_from_db()
-            except QueryError as exc:
+                result = _result_from_query(actual, expected, lesson)
+                if result["passed"] and progress.completed_at is None:
+                    _mark_lesson_complete(progress)
+            except QueryError as exception:
                 result["message"] = "Your query could not run."
-                result["error"] = str(exc)
+                result["error"] = str(exception)
 
     request.session[f"lesson_sql_{slug}"] = sql
     request.session[f"lesson_result_{slug}"] = result
