@@ -176,6 +176,44 @@ def _authorizer(action, arg1, arg2, dbname, trigger):
     return sqlite3.SQLITE_OK if action in _ALLOWED_ACTIONS else sqlite3.SQLITE_DENY
 
 
+def _copy_quoted(sql, index, quote, output):
+    """Copy one quoted character and return the next index and quote state."""
+    char = sql[index]
+    following = sql[index + 1] if index + 1 < len(sql) else ""
+    closing = "]" if quote == "[" else quote
+    output.append(char)
+    if char == closing:
+        if following == closing:
+            output.append(following)
+            return index + 2, quote
+        return index + 1, None
+    return index + 1, quote
+
+
+def _copy_block_comment(sql, index, block_depth, output):
+    """Blank one block comment character and return the next index and depth."""
+    char = sql[index]
+    following = sql[index + 1] if index + 1 < len(sql) else ""
+    if char == "/" and following == "*":
+        output.extend("  ")
+        return index + 2, block_depth + 1
+    if char == "*" and following == "/":
+        output.extend("  ")
+        return index + 2, block_depth - 1
+    output.append("\n" if char in "\r\n" else " ")
+    return index + 1, block_depth
+
+
+def _blank_line_comment(sql, index, output):
+    """Blank one line comment and return the index after it."""
+    output.extend("  ")
+    index += 2
+    while index < len(sql) and sql[index] not in "\r\n":
+        output.append(" ")
+        index += 1
+    return index
+
+
 def _sql_code(sql: str) -> str:
     """Blank comments while preserving literals, identifiers, and positions."""
     output = []
@@ -187,38 +225,15 @@ def _sql_code(sql: str) -> str:
         following = sql[index + 1] if index + 1 < len(sql) else ""
 
         if quote is not None:
-            closing = "]" if quote == "[" else quote
-            output.append(char)
-            if char == closing:
-                if following == closing:
-                    output.append(following)
-                    index += 2
-                    continue
-                quote = None
-            index += 1
+            index, quote = _copy_quoted(sql, index, quote, output)
             continue
 
         if block_depth:
-            if char == "/" and following == "*":
-                block_depth += 1
-                output.extend("  ")
-                index += 2
-                continue
-            if char == "*" and following == "/":
-                block_depth -= 1
-                output.extend("  ")
-                index += 2
-                continue
-            output.append("\n" if char in "\r\n" else " ")
-            index += 1
+            index, block_depth = _copy_block_comment(sql, index, block_depth, output)
             continue
 
         if char == "-" and following == "-":
-            output.extend("  ")
-            index += 2
-            while index < len(sql) and sql[index] not in "\r\n":
-                output.append(" ")
-                index += 1
+            index = _blank_line_comment(sql, index, output)
             continue
         if char == "/" and following == "*":
             block_depth = 1
