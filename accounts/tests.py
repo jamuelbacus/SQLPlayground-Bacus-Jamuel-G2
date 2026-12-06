@@ -328,6 +328,25 @@ class ProfileTests(TestCase):
         )
         self.client.force_login(self.user)
 
+    def _upload_first_photo(self):
+        """Upload a first photo and return its stored name and storage."""
+        photo = SimpleUploadedFile("first.gif", GIF_1X1, content_type="image/gif")
+        response = self.client.post(
+            reverse("profile_edit"),
+            {
+                "first_name": "Jamuel",
+                "last_name": "Bacus",
+                "email": "jamuel@example.com",
+                "profile_photo": photo,
+            },
+        )
+        self.assertRedirects(response, reverse("profile"))
+        self.user.refresh_from_db()
+        name = self.user.profile_photo.name
+        storage = self.user.profile_photo.storage
+        self.assertTrue(storage.exists(name))
+        return name, storage
+
     def test_profile_shows_only_the_logged_in_users_information(self):
         """Test that the profile shows only the logged in users information."""
         response = self.client.get(reverse("profile"))
@@ -491,21 +510,7 @@ class ProfileTests(TestCase):
 
     def test_failed_save_keeps_the_existing_photo_file(self):
         """Test that the failed save keeps the existing photo file."""
-        photo = SimpleUploadedFile("first.gif", GIF_1X1, content_type="image/gif")
-        response = self.client.post(
-            reverse("profile_edit"),
-            {
-                "first_name": "Jamuel",
-                "last_name": "Bacus",
-                "email": "jamuel@example.com",
-                "profile_photo": photo,
-            },
-        )
-        self.assertRedirects(response, reverse("profile"))
-        self.user.refresh_from_db()
-        old_name = self.user.profile_photo.name
-        storage = self.user.profile_photo.storage
-        self.assertTrue(storage.exists(old_name))
+        old_name, storage = self._upload_first_photo()
 
         replacement = SimpleUploadedFile(
             "second.gif", GIF_1X1, content_type="image/gif"
