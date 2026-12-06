@@ -412,6 +412,38 @@ def _locked_target(target, active_administrators):
     return locked_target
 
 
+def _disable_protected_user_fields(form, editing_self, target):
+    """Disable the role and active fields that the editor must not change."""
+    if editing_self or target.is_superuser:
+        form.fields["role"].disabled = True
+    if editing_self:
+        form.fields["is_active"].disabled = True
+
+
+def _apply_user_edit(form, target, request):
+    """Save a valid edit, or add an error when the last admin is removed.
+
+    The success message is shown inside the transaction so a failure in the
+    message layer rolls the edit back.
+    """
+    new_role = form.cleaned_data["role"]
+    new_active = form.cleaned_data["is_active"]
+    with transaction.atomic():
+        active_administrators = list(_locked_active_administrators())
+        locked_target = _locked_target(target, active_administrators)
+        removes_last_admin = (
+            locked_target.is_administrator
+            and (new_role != CustomUser.Role.ADMINISTRATOR or not new_active)
+            and _is_last_active_administrator(locked_target, active_administrators)
+        )
+        if removes_last_admin:
+            form.add_error(None, "At least one active administrator must remain.")
+        else:
+            form.save()
+            messages.success(request, f"Account {target.username} was updated.")
+    return not removes_last_admin
+
+
 @role_required(CustomUser.Role.ADMINISTRATOR)
 def user_edit(request, pk):
     """Update an account's details, role, and active status."""
@@ -420,40 +452,14 @@ def user_edit(request, pk):
 
     if request.method == "POST":
         form = AdminUserEditForm(request.POST, instance=target)
-        if editing_self or target.is_superuser:
-            form.fields["role"].disabled = True
-        if editing_self:
-            form.fields["is_active"].disabled = True
+        _disable_protected_user_fields(form, editing_self, target)
 
-        if form.is_valid():
-            new_role = form.cleaned_data["role"]
-            new_active = form.cleaned_data["is_active"]
-            with transaction.atomic():
-                active_administrators = list(_locked_active_administrators())
-                locked_target = _locked_target(target, active_administrators)
-                removes_last_admin = (
-                    locked_target.is_administrator
-                    and (new_role != CustomUser.Role.ADMINISTRATOR or not new_active)
-                    and _is_last_active_administrator(
-                        locked_target, active_administrators
-                    )
-                )
-                if removes_last_admin:
-                    form.add_error(
-                        None, "At least one active administrator must remain."
-                    )
-                else:
-                    form.save()
-                    messages.success(request, f"Account {target.username} was updated.")
-            if not removes_last_admin:
-                return redirect("manage_users")
+        if form.is_valid() and _apply_user_edit(form, target, request):
+            return redirect("manage_users")
         messages.error(request, "Please correct the errors below.")
     else:
         form = AdminUserEditForm(instance=target)
-        if editing_self or target.is_superuser:
-            form.fields["role"].disabled = True
-        if editing_self:
-            form.fields["is_active"].disabled = True
+        _disable_protected_user_fields(form, editing_self, target)
 
     return render(
         request,
