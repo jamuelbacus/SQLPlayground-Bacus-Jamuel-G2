@@ -289,6 +289,50 @@ def validate_read_only_sql(sql: str) -> None:
         raise QueryError(MULTIPLE_STATEMENTS_MESSAGE)
 
 
+def _execute_guarded_query(connection, text):
+    """Run one guarded query and return its columns and rows."""
+    connection.execute("PRAGMA query_only = ON")
+    connection.set_authorizer(_authorizer)
+    started = time.monotonic()
+    steps = 0
+    timed_out = False
+
+    def guard():
+        """Stop the query when it exceeds the time or step limit."""
+        nonlocal steps, timed_out
+        steps += 1
+        if time.monotonic() - started > MAXIMUM_SECONDS or steps > MAXIMUM_STEPS:
+            timed_out = True
+            return 1
+        return 0
+
+    # The progress handler runs between SQLite VM steps, so it cannot stop
+    # work performed inside a single C-level function call. The authorizer's
+    # function allowlist is what keeps expensive helpers (readfile,
+    # writefile, randomblob, zeroblob, and future additions) unreachable.
+    connection.set_progress_handler(guard, 1000)
+
+    try:
+        cursor = connection.execute(text)
+        columns = [item[0] for item in (cursor.description or [])]
+        rows = cursor.fetchmany(MAXIMUM_ROWS + 1)
+    except sqlite3.OperationalError as exception:
+        if timed_out:
+            raise QueryTimeout(
+                "This query took too long. Try a simpler query."
+            ) from exception
+        raise QueryError(f"SQL error: {exception}") from exception
+    except (sqlite3.ProgrammingError, sqlite3.Warning) as exception:
+        raise QueryError("Run one SQL statement at a time.") from exception
+    except sqlite3.DatabaseError as exception:
+        if "not authorized" in str(exception).lower():
+            raise QueryError(READ_ONLY_DENIED_MESSAGE) from exception
+        raise QueryError(f"SQL error: {exception}") from exception
+    except sqlite3.Error as exception:
+        raise QueryError(f"SQL error: {exception}") from exception
+    return columns, rows
+
+
 def run_query(sql: str) -> QueryResult:
     """Run one read-only practice query and return its result."""
     text = (sql or "").strip()
@@ -296,45 +340,7 @@ def run_query(sql: str) -> QueryResult:
 
     connection = _build_connection()
     try:
-        connection.execute("PRAGMA query_only = ON")
-        connection.set_authorizer(_authorizer)
-        started = time.monotonic()
-        steps = 0
-        timed_out = False
-
-        def guard():
-            """Stop the query when it exceeds the time or step limit."""
-            nonlocal steps, timed_out
-            steps += 1
-            if time.monotonic() - started > MAXIMUM_SECONDS or steps > MAXIMUM_STEPS:
-                timed_out = True
-                return 1
-            return 0
-
-        # The progress handler runs between SQLite VM steps, so it cannot stop
-        # work performed inside a single C-level function call. The authorizer's
-        # function allowlist is what keeps expensive helpers (readfile,
-        # writefile, randomblob, zeroblob, and future additions) unreachable.
-        connection.set_progress_handler(guard, 1000)
-
-        try:
-            cursor = connection.execute(text)
-            columns = [item[0] for item in (cursor.description or [])]
-            rows = cursor.fetchmany(MAXIMUM_ROWS + 1)
-        except sqlite3.OperationalError as exception:
-            if timed_out:
-                raise QueryTimeout(
-                    "This query took too long. Try a simpler query."
-                ) from exception
-            raise QueryError(f"SQL error: {exception}") from exception
-        except (sqlite3.ProgrammingError, sqlite3.Warning) as exception:
-            raise QueryError("Run one SQL statement at a time.") from exception
-        except sqlite3.DatabaseError as exception:
-            if "not authorized" in str(exception).lower():
-                raise QueryError(READ_ONLY_DENIED_MESSAGE) from exception
-            raise QueryError(f"SQL error: {exception}") from exception
-        except sqlite3.Error as exception:
-            raise QueryError(f"SQL error: {exception}") from exception
+        columns, rows = _execute_guarded_query(connection, text)
     finally:
         connection.close()
 
