@@ -6,7 +6,7 @@ class _CsrfFormParser(HTMLParser):
     """Find the CSRF token in the form that posts to a given URL."""
 
     def __init__(self, current_url, target_url):
-        """Initialize the instance."""
+        """Store the current and target URLs and reset the parser state."""
         super().__init__(convert_charrefs=True)
         self.current_url = current_url
         self.target_url = target_url

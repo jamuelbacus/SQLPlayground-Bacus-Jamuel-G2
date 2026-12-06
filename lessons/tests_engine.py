@@ -141,7 +141,7 @@ class SnapshotConnection(sqlite3.Connection):
     """Record table counts before a test connection closes."""
 
     def __init__(self, *args, **kwargs):
-        """Initialize the instance."""
+        """Create the connection with an empty snapshot."""
         super().__init__(*args, **kwargs)
         self.snapshot = None
 

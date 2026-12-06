@@ -1520,8 +1520,8 @@ class SavedQueryDuplicateHandlingTests(TestCase):
         )
         self.client.force_login(self.user)
 
-    def messages_text(self, response):
-        """Return all messages as one text string."""
+    def message_texts(self, response):
+        """Return the response messages as a list of strings."""
         return [str(message) for message in get_messages(response.wsgi_request)]
 
     def test_create_with_duplicate_title_shows_error_instead_of_crashing(self):
@@ -1533,7 +1533,7 @@ class SavedQueryDuplicateHandlingTests(TestCase):
 
         self.assertRedirects(response, reverse("saved_query_list"))
         self.assertTrue(
-            any("already exists" in text for text in self.messages_text(response))
+            any("already exists" in text for text in self.message_texts(response))
         )
         self.assertEqual(SavedQuery.objects.filter(user=self.user).count(), 1)
 
@@ -1552,7 +1552,7 @@ class SavedQueryDuplicateHandlingTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTrue(
-            any("already exists" in text for text in self.messages_text(response))
+            any("already exists" in text for text in self.message_texts(response))
         )
         other.refresh_from_db()
         self.assertEqual(other.title, "Other Query")

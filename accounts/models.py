@@ -57,9 +57,9 @@ class CustomUser(AbstractUser):
         ]
 
     def save(self, *args, **kwargs):
+        """Force superusers to the administrator role, then save."""
         # Superusers are always administrators, even if created through
         # createsuperuser without choosing a role.
-        """Force superusers to the administrator role, then save."""
         if self.is_superuser:
             self.role = self.Role.ADMINISTRATOR
         super().save(*args, **kwargs)
