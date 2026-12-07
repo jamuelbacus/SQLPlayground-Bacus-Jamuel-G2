@@ -2769,6 +2769,37 @@ samp {
   max-width: 60ch;
 }
 
+.lesson-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: min(28rem, 100%);
+  margin-top: 1rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.lesson-search svg {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+
+.lesson-search input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  outline: 0;
+}
+
+.lesson-search-empty {
+  margin: 1rem 0;
+}
+
 .lesson-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -2844,6 +2875,32 @@ samp {
 .lesson-card.is-current {
   border-color: var(--primary);
   box-shadow: 0 0 0 1px rgba(31, 107, 255, 0.18), var(--shadow-sm);
+}
+
+.lesson-card.is-locked {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.lesson-card.is-locked:hover {
+  border-color: var(--line);
+  box-shadow: none;
+  transform: none;
+}
+
+.lesson-card[hidden],
+.level-section[hidden] {
+  display: none;
+}
+
+.status-pill .icon {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.lesson-legend .icon {
+  width: 0.8rem;
+  height: 0.8rem;
 }
 
 .lesson-layout {
@@ -2965,6 +3022,12 @@ samp {
 
   .lesson-brief {
     position: static;
+  }
+}
+
+@media (max-width: 900px) and (min-width: 641px) {
+  .lesson-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

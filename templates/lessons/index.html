@@ -11,6 +11,17 @@
         Work from the basics of SELECT to joins, aggregates, and subqueries.
         Each lesson checks your query against the sample database.
       </p>
+      <div class="lesson-search">
+        <label class="sr-only" for="lesson-search">Search lessons</label>
+        {% include "partials/icons/search.svg" %}
+        <input
+          id="lesson-search"
+          type="search"
+          placeholder="Search lessons..."
+          autocomplete="off"
+          data-lesson-search
+        />
+      </div>
     </div>
   </section>
 
@@ -27,7 +38,7 @@
     </div>
     {% if current_lesson %}
       <a class="button primary" href="{% url 'lesson_detail' current_lesson.slug %}">
-        Continue lesson {{ current_lesson.order }}
+        {% include "partials/icons/play.svg" %} Continue Lesson
       </a>
     {% else %}
       <a class="button primary" href="{% url 'sandbox' %}">Open sandbox</a>
@@ -38,39 +49,77 @@
     <li><span class="status-dot status-dot--complete"></span>Completed</li>
     <li><span class="status-dot status-dot--current"></span>In progress</li>
     <li><span class="status-dot"></span>Not started</li>
+    <li>{% include "partials/icons/lock.svg" %}Locked</li>
   </ul>
 
   {% for level in levels %}
-    <section class="level-section">
+    <section class="level-section" data-lesson-level>
       <div class="level-head">
         <h2>{{ level.name }}</h2>
-        <span class="muted">{{ level.lessons|length }} lessons</span>
+        <span class="muted" data-lesson-count>
+          {{ level.lessons|length }} lesson{{ level.lessons|length|pluralize }}
+        </span>
       </div>
       <p class="level-description muted">{{ level.description }}</p>
       <div class="lesson-grid">
         {% for item in level.lessons %}
-          <a class="card lesson-card{% if item.completed %} is-complete{% elif item.in_progress %} is-current{% endif %}" href="{% url 'lesson_detail' item.lesson.slug %}">
-            <div class="lesson-card-top">
-              <span class="pill">{{ item.lesson.concept }}</span>
-              <span class="lesson-number">{{ item.lesson.order }}</span>
+          {% if item.locked %}
+            <div
+              class="card lesson-card is-locked"
+              data-lesson-card
+              data-search-text="{{ item.lesson.title }} {{ item.lesson.summary }} {{ item.lesson.concept }} {{ level.name }}"
+              aria-disabled="true"
+            >
+              <div class="lesson-card-top">
+                <span class="pill">{{ item.lesson.concept }}</span>
+                <span class="lesson-number">{{ item.lesson.order }}</span>
+              </div>
+              <h3>{{ item.lesson.title }}</h3>
+              <p class="muted">{{ item.lesson.summary }}</p>
+              <div class="lesson-status-row">
+                <span class="status-pill">
+                  {% include "partials/icons/lock.svg" %} Locked
+                </span>
+                <span class="lesson-status">Finish previous lesson</span>
+              </div>
             </div>
-            <h3>{{ item.lesson.title }}</h3>
-            <p class="muted">{{ item.lesson.summary }}</p>
-            <div class="lesson-status-row">
-              {% if item.completed %}
-                <span class="status-pill success">Completed</span>
-                <span class="lesson-status">Review lesson</span>
-              {% elif item.in_progress %}
-                <span class="status-pill warning">In progress</span>
-                <span class="lesson-status">Continue lesson</span>
-              {% else %}
-                <span class="status-pill">Not started</span>
-                <span class="lesson-status">Start lesson</span>
-              {% endif %}
-            </div>
-          </a>
+          {% else %}
+            <a
+              class="card lesson-card{% if item.completed %} is-complete{% elif item.in_progress %} is-current{% endif %}"
+              href="{% url 'lesson_detail' item.lesson.slug %}"
+              data-lesson-card
+              data-search-text="{{ item.lesson.title }} {{ item.lesson.summary }} {{ item.lesson.concept }} {{ level.name }}"
+            >
+              <div class="lesson-card-top">
+                <span class="pill">{{ item.lesson.concept }}</span>
+                <span class="lesson-number">{{ item.lesson.order }}</span>
+              </div>
+              <h3>{{ item.lesson.title }}</h3>
+              <p class="muted">{{ item.lesson.summary }}</p>
+              <div class="lesson-status-row">
+                {% if item.completed %}
+                  <span class="status-pill success">
+                    {% include "partials/icons/check.svg" %} Completed
+                  </span>
+                  <span class="lesson-status">Review lesson</span>
+                {% elif item.in_progress %}
+                  <span class="status-pill warning">
+                    {% include "partials/icons/play.svg" %} In progress
+                  </span>
+                  <span class="lesson-status">Continue lesson</span>
+                {% else %}
+                  <span class="status-pill">Not started</span>
+                  <span class="lesson-status">Start lesson</span>
+                {% endif %}
+              </div>
+            </a>
+          {% endif %}
         {% endfor %}
       </div>
     </section>
   {% endfor %}
+
+  <p class="muted lesson-search-empty" data-lesson-empty hidden>
+    No lessons match your search.
+  </p>
 {% endblock %}

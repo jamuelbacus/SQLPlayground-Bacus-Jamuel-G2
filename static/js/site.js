@@ -493,6 +493,52 @@
     updateLink();
   }
 
+  function setupLessonSearch() {
+    var input = document.querySelector("[data-lesson-search]");
+    if (!input) {
+      return;
+    }
+
+    var cards = Array.prototype.slice.call(
+      document.querySelectorAll("[data-lesson-card]")
+    );
+    var sections = Array.prototype.slice.call(
+      document.querySelectorAll("[data-lesson-level]")
+    );
+    var empty = document.querySelector("[data-lesson-empty]");
+
+    function update() {
+      var query = input.value.trim().toLowerCase();
+      var visible = 0;
+
+      cards.forEach(function (card) {
+        var text = (card.getAttribute("data-search-text") || "").toLowerCase();
+        var show = !query || text.indexOf(query) !== -1;
+        card.hidden = !show;
+        if (show) {
+          visible += 1;
+        }
+      });
+
+      sections.forEach(function (section) {
+        var shown = section.querySelectorAll(
+          "[data-lesson-card]:not([hidden])"
+        ).length;
+        section.hidden = shown === 0 && query.length > 0;
+        var count = section.querySelector("[data-lesson-count]");
+        if (count) {
+          count.textContent = shown + (shown === 1 ? " lesson" : " lessons");
+        }
+      });
+
+      if (empty) {
+        empty.hidden = visible !== 0;
+      }
+    }
+
+    input.addEventListener("input", update);
+  }
+
   setupTheme();
   setupMenus();
   setupHeader();
@@ -503,5 +549,6 @@
   setupSandboxTabs();
   setupKeyboardRun();
   setupSaveQueryLink();
+  setupLessonSearch();
   setupReveal();
 })();

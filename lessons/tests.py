@@ -392,8 +392,59 @@ class LessonViewTests(TestCase):
 
         self.assertEqual(response.context["completed_count"], 1)
         self.assertContains(response, "Completed")
-        self.assertContains(response, "Continue lesson")
+        self.assertContains(response, "Continue Lesson")
         self.assertContains(response, "In progress")
+
+    def test_index_has_lesson_search(self):
+        """Test that the index has a lesson search field."""
+        response = self.client.get(reverse("lesson_index"))
+
+        self.assertContains(response, "Search lessons...")
+        self.assertContains(response, "data-lesson-search")
+        self.assertContains(response, "data-lesson-card")
+
+    def test_index_marks_later_lessons_as_locked(self):
+        """Test that later lessons are locked until prerequisites are done."""
+        response = self.client.get(reverse("lesson_index"))
+
+        self.assertContains(response, "Locked")
+        self.assertContains(response, 'aria-disabled="true"')
+        self.assertNotContains(
+            response,
+            f'href="{reverse("lesson_detail", args=["filter-rows"])}"',
+        )
+
+    def test_locked_lesson_detail_redirects_to_index(self):
+        """Test that a locked lesson detail redirects to the index."""
+        response = self.client.get(reverse("lesson_detail", args=["filter-rows"]))
+
+        self.assertRedirects(response, reverse("lesson_index"))
+
+    def test_locked_lesson_check_records_no_attempt(self):
+        """Test that a locked lesson check records no attempt."""
+        response = self.client.post(
+            reverse("lesson_check", args=["filter-rows"]),
+            {"sql": "SELECT first_name, last_name FROM students;"},
+        )
+
+        self.assertRedirects(response, reverse("lesson_index"))
+        self.assertFalse(
+            LessonProgress.objects.filter(
+                user=self.learner, lesson_slug="filter-rows"
+            ).exists()
+        )
+
+    def test_completing_a_lesson_unlocks_the_next(self):
+        """Test that completing a lesson unlocks the next lesson."""
+        LessonProgress.objects.create(
+            user=self.learner,
+            lesson_slug="select-columns",
+            completed_at=timezone.now(),
+        )
+
+        response = self.client.get(reverse("lesson_detail", args=["filter-rows"]))
+
+        self.assertEqual(response.status_code, 200)
 
     def test_detail_shows_task_starter_and_hint(self):
         """Test that the detail shows task starter and hint."""
@@ -411,7 +462,7 @@ class LessonViewTests(TestCase):
         response = self.client.get(reverse("lesson_index"))
 
         self.assertContains(response, "Lesson progress")
-        self.assertContains(response, "Continue lesson 1")
+        self.assertContains(response, "Continue Lesson")
         for label in ("Completed", "In progress", "Not started"):
             self.assertContains(response, label)
         for summary in LEVEL_SUMMARIES.values():
@@ -419,6 +470,11 @@ class LessonViewTests(TestCase):
 
     def test_detail_shows_position_attempts_and_schema(self):
         """Test that the detail shows position, attempts, and tables."""
+        LessonProgress.objects.create(
+            user=self.learner,
+            lesson_slug="select-columns",
+            completed_at=timezone.now(),
+        )
         LessonProgress.objects.create(
             user=self.learner,
             lesson_slug="filter-rows",
