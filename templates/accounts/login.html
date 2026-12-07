@@ -32,11 +32,7 @@
               {{ form.remember_me }}
               <span>{{ form.remember_me.label }}</span>
             </label>
-            <span
-              class="auth-link"
-              aria-disabled="true"
-              title="Password reset is coming soon."
-            >Forgot password?</span>
+            <a class="auth-link" href="{% url 'password_reset' %}">Forgot password?</a>
           </div>
 
           <button type="submit" class="btn btn-primary btn-block btn-lg">Log in</button>

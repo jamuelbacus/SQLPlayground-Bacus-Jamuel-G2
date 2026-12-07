@@ -1125,11 +1125,6 @@ samp {
   text-decoration: none;
 }
 
-.auth-link[aria-disabled="true"] {
-  cursor: not-allowed;
-  opacity: 0.78;
-}
-
 .auth-divider {
   display: flex;
   align-items: center;

@@ -111,6 +111,14 @@ class AuthScreenTests(TestCase):
         self.assertContains(response, "data-password-toggle")
         self.assertContains(response, "disabled")
 
+    def test_login_links_to_password_reset(self):
+        """Test that the login page links to the password reset page."""
+        response = self.client.get(reverse("login"))
+
+        self.assertContains(response, f'href="{reverse("password_reset")}"')
+        self.assertNotContains(response, "Password reset is coming soon.")
+        self.assertNotContains(response, "Forgot password?</span>")
+
     def test_signup_screen_has_expected_controls(self):
         """Test that the signup screen has expected controls."""
         response = self.client.get(reverse("signup"))
