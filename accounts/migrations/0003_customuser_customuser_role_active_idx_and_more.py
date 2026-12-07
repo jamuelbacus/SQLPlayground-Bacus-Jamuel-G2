@@ -4,19 +4,23 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('accounts', '0002_customuser_profile_photo'),
-        ('auth', '0012_alter_user_first_name_max_length'),
+        ("accounts", "0002_customuser_profile_photo"),
+        ("auth", "0012_alter_user_first_name_max_length"),
     ]
 
     operations = [
         migrations.AddIndex(
-            model_name='customuser',
-            index=models.Index(fields=['role', 'is_active'], name='customuser_role_active_idx'),
+            model_name="customuser",
+            index=models.Index(
+                fields=["role", "is_active"], name="customuser_role_active_idx"
+            ),
         ),
         migrations.AddConstraint(
-            model_name='customuser',
-            constraint=models.CheckConstraint(condition=models.Q(('role__in', ('LEARNER', 'ADMINISTRATOR'))), name='customuser_role_valid'),
+            model_name="customuser",
+            constraint=models.CheckConstraint(
+                condition=models.Q(("role__in", ("LEARNER", "ADMINISTRATOR"))),
+                name="customuser_role_valid",
+            ),
         ),
     ]

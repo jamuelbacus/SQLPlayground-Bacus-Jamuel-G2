@@ -1293,4 +1293,3 @@ class UserRoleConstraintTests(TestCase):
                 cursor, User._meta.db_table
             )
         self.assertIn("customuser_role_active_idx", constraints)
-
