@@ -1,9 +1,11 @@
+import re
 import shutil
 import tempfile
 from io import BytesIO
 from unittest.mock import patch
 
 from django.contrib.auth import HASH_SESSION_KEY, get_user_model
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, connection, transaction
 from django.test import Client, TestCase, override_settings
@@ -1303,3 +1305,82 @@ class PasswordResetFormTests(TestCase):
         self.assertEqual(second.widget.attrs["autocomplete"], "new-password")
         self.assertEqual(first.widget.attrs["class"], "form-input")
         self.assertEqual(second.widget.attrs["class"], "form-input")
+
+
+class PasswordResetTests(TestCase):
+    """Test the password reset flow."""
+
+    def setUp(self):
+        """Set up a learner account and the reset URL."""
+        self.reset_url = reverse("password_reset")
+        self.user = User.objects.create_user(
+            username="jamuel",
+            email="jamuel@example.com",
+            password="Str0ngPass!234",
+            first_name="Jamuel",
+            last_name="Bacus",
+        )
+
+    def request_reset(self, email):
+        """Post an email address to the reset request form."""
+        return self.client.post(self.reset_url, {"email": email})
+
+    def reset_link(self):
+        """Return the reset path from the most recent email."""
+        response = self.request_reset(self.user.email)
+        self.assertEqual(response.status_code, 302)
+        match = re.search(r"https?://testserver(?P<path>[^\s]+)", mail.outbox[-1].body)
+        return match.group("path")
+
+    def test_reset_request_page_loads(self):
+        """Test that the reset request page loads."""
+        response = self.client.get(self.reset_url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "accounts/password_reset_form.html")
+        self.assertContains(response, "Reset your password")
+        self.assertContains(response, 'placeholder="Email address"')
+        self.assertContains(response, "Send reset link")
+
+    def test_known_email_sends_a_reset_link(self):
+        """Test that a known email address gets a reset link."""
+        response = self.request_reset(self.user.email)
+
+        self.assertRedirects(response, reverse("password_reset_done"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.user.email])
+        self.assertIn("/password-reset/", mail.outbox[0].body)
+        self.assertIn("Jamuel Bacus", mail.outbox[0].body)
+        self.assertNotIn("\n", mail.outbox[0].subject)
+
+    def test_email_lookup_ignores_case(self):
+        """Test that the reset email lookup ignores case."""
+        response = self.request_reset("Jamuel@Example.com")
+
+        self.assertRedirects(response, reverse("password_reset_done"))
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_unknown_email_sends_nothing(self):
+        """Test that an unknown email address gets no email."""
+        response = self.request_reset("nobody@example.com")
+
+        self.assertRedirects(response, reverse("password_reset_done"))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_inactive_user_gets_no_email(self):
+        """Test that an inactive account gets no email."""
+        self.user.is_active = False
+        self.user.save()
+
+        self.request_reset(self.user.email)
+
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_reset_done_page_does_not_reveal_accounts(self):
+        """Test that the done page says the same thing for every address."""
+        response = self.client.get(reverse("password_reset_done"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "accounts/password_reset_done.html")
+        self.assertContains(response, "Check your email")
+        self.assertContains(response, "If an account exists for that address")

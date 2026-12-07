@@ -1,7 +1,14 @@
 from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.views import LoginView, LogoutView
+from django.contrib.auth.views import (
+    LoginView,
+    LogoutView,
+    PasswordResetCompleteView,
+    PasswordResetConfirmView,
+    PasswordResetDoneView,
+    PasswordResetView,
+)
 from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
 
@@ -9,6 +16,8 @@ from .decorators import active_required
 from .forms import (
     AccountLoginForm,
     AccountPasswordChangeForm,
+    AccountPasswordResetForm,
+    AccountSetPasswordForm,
     ProfileForm,
     SignUpForm,
 )
@@ -107,3 +116,33 @@ def password_change(request):
         form = AccountPasswordChangeForm(request.user)
 
     return render(request, "accounts/password_change.html", {"form": form})
+
+
+class AccountPasswordResetView(PasswordResetView):
+    """Ask for an email address and send a one-time reset link."""
+
+    template_name = "accounts/password_reset_form.html"
+    email_template_name = "accounts/password_reset_email.html"
+    subject_template_name = "accounts/password_reset_subject.txt"
+    form_class = AccountPasswordResetForm
+    success_url = reverse_lazy("password_reset_done")
+
+
+class AccountPasswordResetDoneView(PasswordResetDoneView):
+    """Tell the user to check their email."""
+
+    template_name = "accounts/password_reset_done.html"
+
+
+class AccountPasswordResetConfirmView(PasswordResetConfirmView):
+    """Check the reset link and save a new password."""
+
+    template_name = "accounts/password_reset_confirm.html"
+    form_class = AccountSetPasswordForm
+    success_url = reverse_lazy("password_reset_complete")
+
+
+class AccountPasswordResetCompleteView(PasswordResetCompleteView):
+    """Confirm that the password was changed."""
+
+    template_name = "accounts/password_reset_complete.html"

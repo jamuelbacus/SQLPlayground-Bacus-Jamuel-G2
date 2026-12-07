@@ -147,11 +147,34 @@ MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 
-MAILERS = {
-    "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
-    },
-}
+def build_mailers():
+    """Return the email backend configuration from the environment."""
+    host = os.getenv("EMAIL_HOST", "")
+    if not host:
+        return {
+            "default": {
+                "BACKEND": "django.core.mail.backends.console.EmailBackend",
+            },
+        }
+    return {
+        "default": {
+            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+            "OPTIONS": {
+                "host": host,
+                "port": int(os.getenv("EMAIL_PORT", "587")),
+                "username": os.getenv("EMAIL_HOST_USER", ""),
+                "password": os.getenv("EMAIL_HOST_PASSWORD", ""),
+                "use_tls": os.getenv("EMAIL_USE_TLS", "True").lower() == "true",
+            },
+        },
+    }
+
+
+MAILERS = build_mailers()
+
+DEFAULT_FROM_EMAIL = os.getenv(
+    "DEFAULT_FROM_EMAIL", "SQL Playground <no-reply@localhost>"
+)
 
 
 AUTH_USER_MODEL = "accounts.CustomUser"
