@@ -364,7 +364,7 @@ def user_create(request):
             account = form.save()
             messages.success(request, f"Account {account.username} was created.")
             return redirect("manage_users")
-        messages.error(request, "Please correct the errors below.")
+        messages.error(request, "Check the errors below.")
     else:
         form = AdminUserCreateForm()
 
@@ -459,7 +459,7 @@ def user_edit(request, pk):
 
         if form.is_valid() and _apply_user_edit(form, target, request):
             return redirect("manage_users")
-        messages.error(request, "Please correct the errors below.")
+        messages.error(request, "Check the errors below.")
     else:
         form = AdminUserEditForm(instance=target)
         _disable_protected_user_fields(form, editing_self, target)
@@ -487,7 +487,7 @@ def user_password(request, pk):
                     request, f"Password for {target.username} was changed."
                 )
             return redirect("user_edit", pk=target.pk)
-        messages.error(request, "Please correct the errors below.")
+        messages.error(request, "Check the errors below.")
     else:
         form = AdminPasswordChangeForm(target)
 

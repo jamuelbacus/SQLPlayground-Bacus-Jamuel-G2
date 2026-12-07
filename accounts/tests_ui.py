@@ -111,11 +111,11 @@ class AuthScreenTests(TestCase):
             "Welcome Back!",
             "Username or email",
             "Remember me",
-            "Forgot password?",
             "Create account",
         ):
             self.assertContains(response, text)
         self.assertContains(response, "data-password-toggle")
+        self.assertNotContains(response, "Forgot password?")
         self.assertNotContains(response, "Continue with Google")
 
     def test_signup_screen_has_expected_controls(self):

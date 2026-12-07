@@ -94,6 +94,7 @@ class SignUpTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn("password2", response.context["form"].errors)
+        self.assertContains(response, "Passwords do not match.")
         self.assertFalse(User.objects.filter(username="jamuel").exists())
 
     def test_duplicate_email_is_rejected_case_insensitively(self):
@@ -204,7 +205,7 @@ class LoginLogoutTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Invalid username or password")
+        self.assertContains(response, "Invalid username or password.")
 
     def test_logout_ends_the_session(self):
         """Test that the logout ends the session."""
@@ -295,7 +296,7 @@ class LoginLogoutTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertNotIn("_auth_user_id", self.client.session)
-        self.assertContains(response, "Invalid username or password")
+        self.assertContains(response, "Invalid username or password.")
 
     def test_remember_me_unchecked_expires_at_browser_close(self):
         """Test that the remember me unchecked expires at browser close."""
@@ -999,7 +1000,7 @@ class PasswordChangeTests(TestCase):
         )
         self.assertContains(
             self.client.get(reverse("profile")),
-            "Your password was changed successfully.",
+            "Password changed.",
         )
 
 
@@ -1253,6 +1254,23 @@ class AccountCsrfTests(TestCase):
         self.assertRedirects(response, reverse("profile"))
         self.user.refresh_from_db()
         self.assertEqual(self.user.email, "changed@example.com")
+
+
+class RemovedAuthRoutesTests(TestCase):
+    """Test that the removed Supabase auth routes stay gone."""
+
+    def test_removed_auth_routes_return_404(self):
+        """Test that removed auth routes return 404."""
+        for path in (
+            "/auth/callback/",
+            "/signup/done/",
+            "/signup/resend/",
+            "/password-reset/",
+            "/password-reset/done/",
+            "/password-reset/confirm/",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 404)
 
 
 class UserRoleConstraintTests(TestCase):

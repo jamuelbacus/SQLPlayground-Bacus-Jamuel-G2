@@ -40,6 +40,11 @@ class SignUpForm(UserCreationForm):
     through createsuperuser or the Manage Users screens.
     """
 
+    error_messages: ClassVar[dict] = {
+        **UserCreationForm.error_messages,
+        "password_mismatch": "Passwords do not match.",
+    }
+
     first_name = forms.CharField(
         max_length=150,
         required=True,
@@ -111,7 +116,7 @@ class SignUpForm(UserCreationForm):
         """Normalize the email and reject a duplicate."""
         email = self.cleaned_data["email"].strip().lower()
         if CustomUser.objects.filter(email__iexact=email).exists():
-            raise ValidationError("An account with this email address already exists.")
+            raise ValidationError("An account already uses this email.")
         return email
 
     def save(self, commit=True):
@@ -130,10 +135,9 @@ class AccountLoginForm(AuthenticationForm):
     """Login form with a single, clear invalid-credentials message."""
 
     error_messages: ClassVar[dict] = {
-        "invalid_login": (
-            "Invalid username or password. Please check your credentials and try again."
-        ),
-        "inactive": "This account is inactive.",
+        **AuthenticationForm.error_messages,
+        "invalid_login": "Invalid username or password.",
+        "inactive": "This account is inactive. Contact an administrator.",
     }
     remember_me = forms.BooleanField(
         required=False,
@@ -207,7 +211,7 @@ class ProfileForm(forms.ModelForm):
             pk=self.instance.pk
         )
         if duplicates.exists():
-            raise ValidationError("An account with this email address already exists.")
+            raise ValidationError("An account already uses this email.")
         return email
 
     def save(self, commit=True):
@@ -226,6 +230,12 @@ class ProfileForm(forms.ModelForm):
 
 class AccountPasswordChangeForm(PasswordChangeForm):
     """Password change form styled like the project's other account forms."""
+
+    error_messages: ClassVar[dict] = {
+        **PasswordChangeForm.error_messages,
+        "password_mismatch": "Passwords do not match.",
+        "password_incorrect": "Current password is incorrect.",
+    }
 
     def __init__(self, *args, **kwargs):
         """Style the password change fields."""

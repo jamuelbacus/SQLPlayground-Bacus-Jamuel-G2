@@ -407,9 +407,7 @@ class UserManagementTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(
-            response, "An account with this email address already exists."
-        )
+        self.assertContains(response, "An account already uses this email.")
         self.assertFalse(User.objects.filter(username="newuser").exists())
 
     def test_edit_user_rejects_case_variant_username(self):
@@ -446,9 +444,7 @@ class UserManagementTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(
-            response, "An account with this email address already exists."
-        )
+        self.assertContains(response, "An account already uses this email.")
         self.learner.refresh_from_db()
         self.assertEqual(self.learner.email, "learner1@example.com")
 
@@ -828,7 +824,7 @@ class AdminUserFormUniquenessTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertEqual(
             form.errors["email"],
-            ["An account with this email address already exists."],
+            ["An account already uses this email."],
         )
 
     def test_create_form_accepts_a_new_email(self):
@@ -856,7 +852,7 @@ class AdminUserFormUniquenessTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertEqual(
             form.errors["email"],
-            ["An account with this email address already exists."],
+            ["An account already uses this email."],
         )
 
     def test_edit_form_allows_the_accounts_own_case_variant_identifiers(self):
