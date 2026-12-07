@@ -1439,30 +1439,6 @@ html.js .sql-editor-shell .sql-editor {
   gap: 0.2rem;
 }
 
-.stat-card--progress {
-  grid-column: 1 / -1;
-}
-
-.stat-card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.progress-percent {
-  color: var(--primary-dark);
-  font-size: 1.5rem;
-}
-
-.stat-card--progress .progress-bar {
-  margin-block: 0.35rem 0.75rem;
-}
-
-.stat-card--progress .button {
-  align-self: flex-start;
-}
-
 .stat-label {
   color: var(--muted);
   font-size: 0.82rem;
@@ -3180,18 +3156,6 @@ html.js .sql-editor-shell .sql-editor {
 
 .hint p {
   margin: 0.6rem 0 0;
-}
-
-.lesson-result {
-  margin-top: 1.25rem;
-}
-
-.lesson-result > .status-pill {
-  margin-bottom: 0.75rem;
-}
-
-.lesson-result .row-count {
-  margin-top: 0;
 }
 
 .lesson-nav {
