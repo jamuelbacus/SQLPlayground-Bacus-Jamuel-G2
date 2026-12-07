@@ -69,6 +69,12 @@ class ConfigurationValidationTests(SimpleTestCase):
             "DB_PASSWORD",
             "DB_HOST",
             "DB_PORT",
+            "EMAIL_HOST",
+            "EMAIL_PORT",
+            "EMAIL_HOST_USER",
+            "EMAIL_HOST_PASSWORD",
+            "EMAIL_USE_TLS",
+            "DEFAULT_FROM_EMAIL",
         ):
             self.assertIn(f"{name}=", example)
         self.assertIn("SECRET_KEY=replace-with-a-generated-secret-key", example)
@@ -84,3 +90,45 @@ class ConfigurationValidationTests(SimpleTestCase):
         ]
 
         self.assertIn(".env", ignored)
+
+
+class MailerConfigurationTests(SimpleTestCase):
+    """Test the mailer configuration."""
+
+    def test_empty_email_host_uses_the_console_backend(self):
+        """Test that an empty email host prints mail to the console."""
+        with patch.dict(os.environ, {}, clear=True):
+            mailers = project_settings.build_mailers()
+
+        self.assertEqual(
+            mailers["default"]["BACKEND"],
+            "django.core.mail.backends.console.EmailBackend",
+        )
+
+    def test_email_settings_build_the_smtp_backend(self):
+        """Test that the email settings build the SMTP backend."""
+        values = {
+            "EMAIL_HOST": "smtp.example.com",
+            "EMAIL_PORT": "2525",
+            "EMAIL_HOST_USER": "mailer",
+            "EMAIL_HOST_PASSWORD": "secret",
+            "EMAIL_USE_TLS": "False",
+        }
+
+        with patch.dict(os.environ, values, clear=True):
+            mailers = project_settings.build_mailers()
+
+        self.assertEqual(
+            mailers["default"]["BACKEND"],
+            "django.core.mail.backends.smtp.EmailBackend",
+        )
+        self.assertEqual(
+            mailers["default"]["OPTIONS"],
+            {
+                "host": "smtp.example.com",
+                "port": 2525,
+                "username": "mailer",
+                "password": "secret",
+                "use_tls": False,
+            },
+        )
