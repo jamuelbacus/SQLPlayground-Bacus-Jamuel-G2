@@ -1,0 +1,64 @@
+<div class="result-panel" data-result-tabs>
+  <div class="result-tabs" role="tablist" aria-label="Query result">
+    <button type="button" role="tab" aria-selected="true" data-result-tab="results">
+      Results
+    </button>
+    <button type="button" role="tab" aria-selected="false" data-result-tab="messages">
+      Messages
+    </button>
+  </div>
+
+  <div class="result-summary">
+    {% if result.status %}
+      <span class="status-pill {{ result.status }}">{{ result.status_label }}</span>
+    {% endif %}
+    {% if result.elapsed_ms %}
+      <span class="muted">{{ result.elapsed_ms }} ms</span>
+    {% endif %}
+    {% if result.columns %}
+      <span class="muted">
+        {{ result.row_count }} row{{ result.row_count|pluralize }}
+        {% if result.truncated %}(first 200 shown){% endif %}
+      </span>
+    {% endif %}
+  </div>
+
+  <div data-result-panel="results">
+    {% if result.columns %}
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              {% for column in result.columns %}
+                <th>{{ column }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in result.rows %}
+              <tr>
+                {% for value in row %}
+                  <td>{{ value }}</td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted">{{ empty_message }}</p>
+    {% endif %}
+  </div>
+
+  <div data-result-panel="messages" hidden>
+    {% if result.error %}
+      <p class="result-message danger">{{ result.error }}</p>
+    {% endif %}
+    {% if result.message %}
+      <p class="result-message {{ result.status }}">{{ result.message }}</p>
+    {% endif %}
+    {% if not result.error and not result.message %}
+      <p class="muted">No messages yet.</p>
+    {% endif %}
+  </div>
+</div>

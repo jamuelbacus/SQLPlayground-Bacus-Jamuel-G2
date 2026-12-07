@@ -1,3 +1,5 @@
+import time
+
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import F
@@ -127,7 +129,8 @@ def lesson_detail(request, slug):
         {
             "lesson": lesson,
             "editor_sql": request.session.get(f"lesson_sql_{slug}", lesson.starter_sql),
-            "result": request.session.get(f"lesson_result_{slug}"),
+            "result": request.session.get(f"lesson_result_{slug}")
+            or _empty_lesson_result(),
             "completed": bool(progress and progress.completed_at),
             "attempts": progress.attempts if progress else 0,
             "next_lesson": up_next,
@@ -152,6 +155,9 @@ def _empty_lesson_result():
         "row_count": 0,
         "truncated": False,
         "error": "",
+        "elapsed_ms": 0,
+        "status": "",
+        "status_label": "",
     }
 
 
@@ -166,13 +172,17 @@ def _record_lesson_attempt(user, slug):
     return progress
 
 
-def _result_from_query(actual, expected, lesson):
+def _result_from_query(actual, expected, lesson, elapsed_ms):
     """Return a lesson result that compares the learner and reference rows."""
     passed = results_match(actual, expected, lesson.ordered)
     if passed:
         message = lesson.success_message
+        status = "success"
+        status_label = "Passed"
     else:
         message = "Not quite yet. Compare your rows with the task and try again."
+        status = "warning"
+        status_label = "Try again"
     return {
         "passed": passed,
         "message": message,
@@ -181,6 +191,9 @@ def _result_from_query(actual, expected, lesson):
         "row_count": len(actual.rows),
         "truncated": actual.truncated,
         "error": "",
+        "elapsed_ms": elapsed_ms,
+        "status": status,
+        "status_label": status_label,
     }
 
 
@@ -218,16 +231,24 @@ def lesson_check(request, slug):
         if not form.is_valid():
             result["error"] = form.errors["sql"][0]
             result["message"] = "Your query could not run."
+            result["status"] = "danger"
+            result["status_label"] = "Error"
         else:
+            started = time.perf_counter()
             try:
                 actual = run_query(form.cleaned_data["sql"])
                 expected = run_query(lesson.reference_sql)
-                result = _result_from_query(actual, expected, lesson)
+                elapsed_ms = max(1, round((time.perf_counter() - started) * 1000))
+                result = _result_from_query(actual, expected, lesson, elapsed_ms)
                 if result["passed"] and progress.completed_at is None:
                     _mark_lesson_complete(progress)
             except QueryError as exception:
+                elapsed_ms = max(1, round((time.perf_counter() - started) * 1000))
                 result["message"] = "Your query could not run."
                 result["error"] = str(exception)
+                result["elapsed_ms"] = elapsed_ms
+                result["status"] = "danger"
+                result["status_label"] = "Error"
 
     request.session[f"lesson_sql_{slug}"] = sql
     request.session[f"lesson_result_{slug}"] = result

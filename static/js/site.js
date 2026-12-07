@@ -493,6 +493,137 @@
     updateLink();
   }
 
+  function escapeHtml(value) {
+    return value
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  var SQL_KEYWORDS = {
+    SELECT: true,
+    FROM: true,
+    WHERE: true,
+    JOIN: true,
+    LEFT: true,
+    RIGHT: true,
+    INNER: true,
+    OUTER: true,
+    ON: true,
+    GROUP: true,
+    ORDER: true,
+    BY: true,
+    HAVING: true,
+    LIMIT: true,
+    AS: true,
+    AND: true,
+    OR: true,
+    NOT: true,
+    NULL: true,
+    COUNT: true,
+    SUM: true,
+    AVG: true,
+    MIN: true,
+    MAX: true,
+    DISTINCT: true,
+    UNION: true,
+    WITH: true
+  };
+
+  function highlightCode(code) {
+    return code.replace(
+      /([A-Za-z_][A-Za-z0-9_]*|\d+(?:\.\d+)?)/g,
+      function (match, token, offset, whole) {
+        if (/^\d/.test(match)) {
+          return '<span class="sql-number">' + match + "</span>";
+        }
+        if (SQL_KEYWORDS[token.toUpperCase()]) {
+          return '<span class="sql-keyword">' + match + "</span>";
+        }
+        if (/^\s*\(/.test(whole.slice(offset + match.length))) {
+          return '<span class="sql-function">' + match + "</span>";
+        }
+        return match;
+      }
+    );
+  }
+
+  function highlightSql(value) {
+    var parts = escapeHtml(value).split(
+      /(--[^\n]*|\/\*[\s\S]*?\*\/|'(?:[^']|'')*'|"(?:[^"]|"")*")/g
+    );
+
+    return parts
+      .map(function (part, index) {
+        if (!part) {
+          return "";
+        }
+        if (index % 2 === 1) {
+          return '<span class="sql-string">' + part + "</span>";
+        }
+        return highlightCode(part);
+      })
+      .join("");
+  }
+
+  function setupSqlEditor() {
+    document.querySelectorAll("[data-sql-editor]").forEach(function (shell) {
+      var input = shell.querySelector("[data-sql-input]");
+      var highlight = shell.querySelector("[data-sql-highlight]");
+      var gutter = shell.querySelector("[data-sql-gutter]");
+
+      if (!input || !highlight || !gutter) {
+        return;
+      }
+
+      function render() {
+        var lines = input.value.split("\n");
+        gutter.textContent = lines
+          .map(function (_, index) {
+            return index + 1;
+          })
+          .join("\n");
+        highlight.innerHTML = highlightSql(input.value) + "\n";
+      }
+
+      function syncScroll() {
+        highlight.scrollTop = input.scrollTop;
+        highlight.scrollLeft = input.scrollLeft;
+        gutter.scrollTop = input.scrollTop;
+      }
+
+      input.addEventListener("input", render);
+      input.addEventListener("scroll", syncScroll);
+      render();
+    });
+  }
+
+  function setupResultTabs() {
+    document.querySelectorAll("[data-result-tabs]").forEach(function (panel) {
+      var tabs = Array.prototype.slice.call(
+        panel.querySelectorAll("[data-result-tab]")
+      );
+
+      tabs.forEach(function (tab) {
+        tab.addEventListener("click", function () {
+          var name = tab.getAttribute("data-result-tab");
+
+          tabs.forEach(function (item) {
+            item.setAttribute(
+              "aria-selected",
+              String(item.getAttribute("data-result-tab") === name)
+            );
+          });
+
+          panel.querySelectorAll("[data-result-panel]").forEach(function (section) {
+            section.hidden =
+              section.getAttribute("data-result-panel") !== name;
+          });
+        });
+      });
+    });
+  }
+
   function setupLessonSearch() {
     var input = document.querySelector("[data-lesson-search]");
     if (!input) {
@@ -550,5 +681,7 @@
   setupKeyboardRun();
   setupSaveQueryLink();
   setupLessonSearch();
+  setupSqlEditor();
+  setupResultTabs();
   setupReveal();
 })();

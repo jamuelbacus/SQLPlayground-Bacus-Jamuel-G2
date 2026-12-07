@@ -495,6 +495,36 @@ class LessonViewTests(TestCase):
         self.assertEqual(response.context["next_lesson"], LESSONS[2])
         self.assertEqual(len(response.context["database_schema"]), 3)
 
+    def test_detail_has_editor_line_numbers_and_result_tabs(self):
+        """Test that the lesson answer workspace has the shared controls."""
+        LessonProgress.objects.create(
+            user=self.learner,
+            lesson_slug="select-columns",
+            completed_at=timezone.now(),
+        )
+
+        response = self.client.get(reverse("lesson_detail", args=["filter-rows"]))
+
+        self.assertContains(response, "data-sql-editor")
+        self.assertContains(response, "data-sql-gutter")
+        self.assertContains(response, "data-sql-highlight")
+        self.assertContains(response, "data-result-tabs")
+        self.assertContains(response, 'data-result-tab="results"')
+        self.assertContains(response, 'data-result-tab="messages"')
+
+    def test_lesson_result_reports_elapsed_time(self):
+        """Test that a checked lesson stores elapsed time."""
+        self.client.post(
+            reverse("lesson_check", args=["select-columns"]),
+            {"sql": "SELECT first_name, last_name FROM students;"},
+        )
+
+        detail = self.client.get(reverse("lesson_detail", args=["select-columns"]))
+        result = detail.context["result"]
+
+        self.assertIsInstance(result["elapsed_ms"], int)
+        self.assertGreater(result["elapsed_ms"], 0)
+
     def test_reset_restores_the_starter_sql(self):
         """Test that reset clears the saved editor state."""
         detail_url = reverse("lesson_detail", args=["select-columns"])
