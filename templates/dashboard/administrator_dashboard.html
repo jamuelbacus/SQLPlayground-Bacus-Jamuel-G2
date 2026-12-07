@@ -5,18 +5,21 @@
 {% block content %}
   <section class="page-head">
     <div>
-      <h1>System Overview</h1>
-      <p class="muted">Monitor registered accounts and manage SQL Playground users.</p>
+      <p class="eyebrow">Administration</p>
+      <h1>System overview</h1>
+      <p class="lead">Monitor registered accounts and manage SQL Playground users.</p>
     </div>
     <a class="btn btn-primary" href="{% url 'manage_users' %}">Manage Users</a>
   </section>
 
   <section class="stat-grid">
     <article class="card stat-card">
+      <span class="stat-icon">{% include "partials/icons/users.svg" %}</span>
       <span class="stat-label">Learners</span>
       <strong class="stat-value">{{ total_learners }}</strong>
     </article>
     <article class="card stat-card">
+      <span class="stat-icon">{% include "partials/icons/shield.svg" %}</span>
       <span class="stat-label">Administrators</span>
       <strong class="stat-value">{{ total_administrators }}</strong>
     </article>

@@ -186,6 +186,15 @@ class AdministratorDashboardContentTests(TestCase):
         self.assertNotContains(response, "Role reminder")
         self.assertNotContains(response, "Django admin")
 
+    def test_dashboard_uses_shared_admin_page_head(self):
+        """Test that the admin dashboard uses the shared page head style."""
+        response = self.client.get(reverse("administrator_dashboard"))
+
+        self.assertContains(response, "Administration")
+        self.assertContains(response, "System overview")
+        self.assertContains(response, "Manage Users")
+        self.assertContains(response, "Recent Registrations")
+
 
 class UserManagementAccessTests(TestCase):
     """Test user management access."""
