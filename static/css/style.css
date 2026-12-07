@@ -2707,7 +2707,7 @@ html.js .sql-editor-shell .sql-editor {
 
 .workspace-grid {
   display: grid;
-  grid-template-columns: minmax(0, 2.1fr) minmax(280px, 1fr);
+  grid-template-columns: minmax(0, 7fr) minmax(260px, 3fr);
   gap: 1.5rem;
   align-items: start;
 }
@@ -2831,6 +2831,29 @@ html.js .sql-editor-shell .sql-editor {
 
 .rail-body .button {
   width: 100%;
+}
+
+.history-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.history-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  flex: 0 0 auto;
+  border-radius: 0.6rem;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.history-icon .icon {
+  width: 0.95rem;
+  height: 0.95rem;
 }
 
 .panel-head {

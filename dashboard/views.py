@@ -1,3 +1,5 @@
+import time
+
 from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
@@ -80,6 +82,9 @@ def sandbox(request):
             "truncated": False,
             "error": "",
             "message": "",
+            "elapsed_ms": 0,
+            "status": "",
+            "status_label": "",
         },
     )
     context = {
@@ -92,7 +97,7 @@ def sandbox(request):
     return render(request, "dashboard/sandbox.html", context)
 
 
-def _empty_query_result(error, message):
+def _empty_query_result(error, message, elapsed_ms=0):
     """Return a sandbox result with no rows and the given error and message."""
     return {
         "success": False,
@@ -102,6 +107,9 @@ def _empty_query_result(error, message):
         "truncated": False,
         "error": error,
         "message": message,
+        "elapsed_ms": elapsed_ms,
+        "status": "danger",
+        "status_label": "Error",
     }
 
 
@@ -136,11 +144,14 @@ def sandbox_execute(request):
         return redirect("sandbox")
 
     try:
+        started = time.perf_counter()
         result = run_query(form.cleaned_data["sql"])
+        elapsed_ms = max(1, round((time.perf_counter() - started) * 1000))
     except QueryError as exception:
+        elapsed_ms = max(1, round((time.perf_counter() - started) * 1000))
         _record_query_history(request.user, sql, "error", error_message=str(exception))
         request.session["sandbox_result"] = _empty_query_result(
-            str(exception), "Your query could not run."
+            str(exception), "Your query could not run.", elapsed_ms
         )
         return redirect("sandbox")
 
@@ -154,6 +165,9 @@ def sandbox_execute(request):
         "truncated": result.truncated,
         "error": "",
         "message": "Query executed successfully.",
+        "elapsed_ms": elapsed_ms,
+        "status": "success",
+        "status_label": "Success",
     }
     return redirect("sandbox")
 
