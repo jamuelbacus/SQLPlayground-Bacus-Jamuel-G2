@@ -32,33 +32,44 @@ def deduplicate_saved_queries(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('dashboard', '0001_initial'),
+        ("dashboard", "0001_initial"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='queryhistory',
-            name='row_count',
+            model_name="queryhistory",
+            name="row_count",
             field=models.PositiveIntegerField(default=0),
         ),
         migrations.AddIndex(
-            model_name='queryhistory',
-            index=models.Index(fields=['user', '-executed_at'], name='queryhistory_user_recent_idx'),
+            model_name="queryhistory",
+            index=models.Index(
+                fields=["user", "-executed_at"], name="queryhistory_user_recent_idx"
+            ),
         ),
         migrations.AddIndex(
-            model_name='savedquery',
-            index=models.Index(fields=['user', '-updated_at', '-created_at'], name='savedquery_user_recent_idx'),
+            model_name="savedquery",
+            index=models.Index(
+                fields=["user", "-updated_at", "-created_at"],
+                name="savedquery_user_recent_idx",
+            ),
         ),
         migrations.AddConstraint(
-            model_name='queryhistory',
-            constraint=models.CheckConstraint(condition=models.Q(('status__in', ('success', 'error'))), name='queryhistory_status_valid'),
+            model_name="queryhistory",
+            constraint=models.CheckConstraint(
+                condition=models.Q(("status__in", ("success", "error"))),
+                name="queryhistory_status_valid",
+            ),
         ),
         migrations.RunPython(deduplicate_saved_queries, migrations.RunPython.noop),
         migrations.AddConstraint(
-            model_name='savedquery',
-            constraint=models.UniqueConstraint(models.F('user'), django.db.models.functions.text.Lower('title'), name='savedquery_user_title_ci_uniq'),
+            model_name="savedquery",
+            constraint=models.UniqueConstraint(
+                models.F("user"),
+                django.db.models.functions.text.Lower("title"),
+                name="savedquery_user_title_ci_uniq",
+            ),
         ),
     ]

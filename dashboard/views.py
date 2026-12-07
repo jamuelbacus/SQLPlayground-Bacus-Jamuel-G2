@@ -60,7 +60,6 @@ def learner_dashboard(request):
         "total_lessons": total_lessons,
         "progress_percent": progress_percent,
         "current_lesson": current_lesson,
-        "sample_database_count": 1,
     }
     return render(request, "dashboard/learner_dashboard.html", context)
 
@@ -227,7 +226,11 @@ def saved_query_create(request):
     return render(
         request,
         "dashboard/saved_query_form.html",
-        {"page_title": "Save Query", "saved_query": None},
+        {
+            "page_title": "Save Query",
+            "saved_query": None,
+            "prefill_sql": request.GET.get("sql", ""),
+        },
     )
 
 

@@ -11,42 +11,54 @@ from dashboard.forms import SqlSubmissionForm
 from .curriculum import (
     LESSONS,
     LESSONS_BY_SLUG,
+    LEVEL_SUMMARIES,
     LEVELS,
     lessons_for_level,
     next_lesson,
+    previous_lesson,
 )
-from .engine import QueryError, results_match, run_query
+from .engine import QueryError, results_match, run_query, schema_tables
 from .models import LessonProgress
 
 
 def _progress_state(user):
     """Return the learner's lesson progress summary."""
-    completed = set(
-        LessonProgress.objects.filter(
-            user=user, completed_at__isnull=False
-        ).values_list("lesson_slug", flat=True)
+    rows = list(
+        LessonProgress.objects.filter(user=user).values(
+            "lesson_slug", "completed_at", "attempts"
+        )
     )
+    completed = {row["lesson_slug"] for row in rows if row["completed_at"]}
+    attempted = {row["lesson_slug"] for row in rows if row["attempts"]}
     total = len(LESSONS)
     completed_count = len(completed)
     percent = round((completed_count / total) * 100) if total else 0
     current = next((lesson for lesson in LESSONS if lesson.slug not in completed), None)
-    return completed, completed_count, total, percent, current
+    return completed, attempted, completed_count, total, percent, current
 
 
 @role_required(CustomUser.Role.LEARNER)
 def lesson_index(request):
     """Show all lessons grouped by level."""
-    completed, completed_count, total, percent, current = _progress_state(request.user)
+    completed, attempted, completed_count, total, percent, current = _progress_state(
+        request.user
+    )
     levels = []
     for level in LEVELS:
         levels.append(
             {
                 "name": level,
+                "description": LEVEL_SUMMARIES[level],
                 "lessons": [
                     {
                         "lesson": lesson,
                         "completed": lesson.slug in completed,
                         "current": current is not None and lesson.slug == current.slug,
+                        "in_progress": lesson.slug not in completed
+                        and (
+                            lesson.slug in attempted
+                            or (current is not None and lesson.slug == current.slug)
+                        ),
                     }
                     for lesson in lessons_for_level(level)
                 ],
@@ -61,6 +73,7 @@ def lesson_index(request):
             "completed_count": completed_count,
             "total_lessons": total,
             "progress_percent": percent,
+            "current_lesson": current,
         },
     )
 
@@ -71,6 +84,11 @@ def lesson_detail(request, slug):
     lesson = LESSONS_BY_SLUG.get(slug)
     if lesson is None:
         raise Http404("Lesson not found")
+
+    if request.GET.get("reset"):
+        request.session.pop(f"lesson_sql_{slug}", None)
+        request.session.pop(f"lesson_result_{slug}", None)
+        return redirect("lesson_detail", slug=slug)
 
     progress = LessonProgress.objects.filter(
         user=request.user, lesson_slug=slug
@@ -86,6 +104,10 @@ def lesson_detail(request, slug):
             "completed": bool(progress and progress.completed_at),
             "attempts": progress.attempts if progress else 0,
             "next_lesson": next_lesson(lesson),
+            "previous_lesson": previous_lesson(lesson),
+            "lesson_number": lesson.order,
+            "total_lessons": len(LESSONS),
+            "database_schema": schema_tables(),
         },
     )
 

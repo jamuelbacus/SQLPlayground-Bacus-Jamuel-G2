@@ -15,7 +15,9 @@ from .forms import (
 
 
 def home(request):
-    """Public landing page for SQL Playground."""
+    """Send logged-in users to their dashboard, or show the landing page."""
+    if request.user.is_authenticated:
+        return redirect("dashboard")
     return render(request, "home.html")
 
 

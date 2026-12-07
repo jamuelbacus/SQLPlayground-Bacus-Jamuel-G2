@@ -429,6 +429,70 @@
     });
   }
 
+  function setupSandboxTabs() {
+    var tabs = document.querySelector("[data-sandbox-tabs]");
+    var workspace = document.querySelector("[data-sandbox]");
+
+    if (!tabs || !workspace) {
+      return;
+    }
+
+    tabs.querySelectorAll("[data-sandbox-tab]").forEach(function (tab) {
+      tab.addEventListener("click", function () {
+        var name = tab.getAttribute("data-sandbox-tab");
+
+        tabs.querySelectorAll("[data-sandbox-tab]").forEach(function (item) {
+          item.setAttribute(
+            "aria-selected",
+            String(item.getAttribute("data-sandbox-tab") === name)
+          );
+        });
+        workspace.setAttribute("data-active-tab", name);
+      });
+    });
+  }
+
+  function setupKeyboardRun() {
+    document.querySelectorAll(".sql-editor").forEach(function (editor) {
+      editor.addEventListener("keydown", function (event) {
+        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+          event.preventDefault();
+          var form = editor.closest("form");
+
+          if (form) {
+            if (form.requestSubmit) {
+              form.requestSubmit();
+            } else {
+              form.submit();
+            }
+          }
+        }
+      });
+    });
+  }
+
+  function setupSaveQueryLink() {
+    var editor = document.querySelector("#sandbox-sql");
+    var link = document.querySelector("[data-save-query]");
+
+    if (!editor || !link) {
+      return;
+    }
+
+    var baseUrl = link.getAttribute("href").split("?")[0];
+
+    function updateLink() {
+      var sql = editor.value.trim();
+      link.setAttribute(
+        "href",
+        sql ? baseUrl + "?sql=" + encodeURIComponent(sql) : baseUrl
+      );
+    }
+
+    editor.addEventListener("input", updateLink);
+    updateLink();
+  }
+
   setupTheme();
   setupMenus();
   setupHeader();
@@ -436,5 +500,8 @@
   setupPasswordRules();
   setupPreview();
   setupClearEditor();
+  setupSandboxTabs();
+  setupKeyboardRun();
+  setupSaveQueryLink();
   setupReveal();
 })();

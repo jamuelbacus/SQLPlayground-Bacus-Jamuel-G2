@@ -17,9 +17,15 @@
     </a>
   </section>
 
-  <div class="workspace-grid">
+  <div class="sandbox-tabs" role="tablist" aria-label="Sandbox panels" data-sandbox-tabs>
+    <button type="button" role="tab" aria-selected="true" data-sandbox-tab="editor">Editor</button>
+    <button type="button" role="tab" aria-selected="false" data-sandbox-tab="results">Results</button>
+    <button type="button" role="tab" aria-selected="false" data-sandbox-tab="schema">Schema &amp; history</button>
+  </div>
+
+  <div class="workspace-grid" data-sandbox data-active-tab="editor">
     <div class="workspace-main">
-      <article class="card workspace-panel">
+      <article class="card workspace-panel" data-sandbox-panel="editor">
         <div class="panel-head">
           <h2>SQL editor</h2>
           <span class="pill">School Database</span>
@@ -40,14 +46,16 @@
             <button type="button" class="button secondary" data-clear-editor>
               Clear
             </button>
-            <a href="{% url 'saved_query_create' %}" class="button secondary">
-              Save query
-            </a>
+            <a
+              href="{% url 'saved_query_create' %}"
+              class="button secondary"
+              data-save-query
+            >Save query</a>
           </div>
         </form>
       </article>
 
-      <article class="card results-card" aria-live="polite">
+      <article class="card results-card" aria-live="polite" data-sandbox-panel="results">
         <div class="panel-head">
           <h2>Results</h2>
           {% if last_result.success %}
@@ -90,7 +98,7 @@
       </article>
     </div>
 
-    <aside class="workspace-rail">
+    <aside class="workspace-rail" data-sandbox-panel="schema">
       <details class="rail-section" open>
         <summary>Schema</summary>
         <div class="rail-body">

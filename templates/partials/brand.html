@@ -1,18 +1,6 @@
 {% load static %}
-<a class="brand" href="{% url 'home' %}" aria-label="SQL Playground home">
-  <img
-    class="brand-logo brand-logo--light"
-    src="{% static 'img/logo-light.svg' %}"
-    alt=""
-    width="40"
-    height="40"
-  />
-  <img
-    class="brand-logo brand-logo--dark"
-    src="{% static 'img/logo-dark.svg' %}"
-    alt=""
-    width="40"
-    height="40"
-  />
+<a class="brand" href="{% if brand_href %}{{ brand_href }}{% elif user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}" aria-label="{% if brand_label %}{{ brand_label }}{% elif user.is_authenticated %}SQL Playground dashboard{% else %}SQL Playground home{% endif %}">
+  <img class="brand-logo brand-logo--light" src="{% static 'img/logo-light.svg' %}" alt="" width="40" height="40" />
+  <img class="brand-logo brand-logo--dark" src="{% static 'img/logo-dark.svg' %}" alt="" width="40" height="40" />
   <span class="brand-name">SQL Playground</span>
 </a>

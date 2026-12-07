@@ -6,12 +6,15 @@
   <section class="page-head lesson-head">
     <div>
       <a class="back-link" href="{% url 'lesson_index' %}">Back to lessons</a>
-      <p class="eyebrow">{{ lesson.level }} · Lesson {{ lesson.order }}</p>
+      <p class="eyebrow">
+        {{ lesson.level }} &middot; Lesson {{ lesson_number }} of {{ total_lessons }}
+      </p>
       <h1>{{ lesson.title }}</h1>
       <p class="lead">{{ lesson.summary }}</p>
     </div>
     <div class="lesson-meta">
       <span class="pill">{{ lesson.concept }}</span>
+      <span class="pill">{{ attempts }} attempt{{ attempts|pluralize }}</span>
       {% if completed %}
         <span class="status-pill success">Completed</span>
       {% endif %}
@@ -31,6 +34,22 @@
       <details class="hint">
         <summary>Need a hint?</summary>
         <p>{{ lesson.hint }}</p>
+      </details>
+
+      <details class="hint">
+        <summary>Tables you can use</summary>
+        <div class="schema-list">
+          {% for table in database_schema %}
+            <div class="schema-table">
+              <h3>{{ table.name }}</h3>
+              <div class="schema-columns">
+                {% for column in table.columns %}
+                  <span class="pill">{{ column }}</span>
+                {% endfor %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
       </details>
     </article>
 
@@ -53,7 +72,11 @@
         <div class="editor-actions">
           <button type="submit" class="button primary">Run and check</button>
           <a href="{% url 'sandbox' %}" class="button secondary">Open sandbox</a>
+          <a href="{% url 'lesson_detail' lesson.slug %}?reset=1" class="link-button">
+            Reset to starter SQL
+          </a>
         </div>
+        <p class="muted editor-hint">Press Ctrl + Enter to run.</p>
       </form>
 
       <div class="lesson-result" aria-live="polite">
@@ -99,20 +122,20 @@
           </p>
         {% endif %}
       </div>
-
-      {% if completed %}
-        <div class="lesson-next">
-          {% if next_lesson %}
-            <a class="button primary" href="{% url 'lesson_detail' next_lesson.slug %}">
-              Next lesson: {{ next_lesson.title }}
-            </a>
-          {% else %}
-            <a class="button primary" href="{% url 'lesson_index' %}">
-              Back to all lessons
-            </a>
-          {% endif %}
-        </div>
-      {% endif %}
     </article>
   </section>
+
+  <nav class="lesson-nav" aria-label="Lesson navigation">
+    {% if previous_lesson %}
+      <a class="button secondary" href="{% url 'lesson_detail' previous_lesson.slug %}">
+        Previous: {{ previous_lesson.title }}
+      </a>
+    {% endif %}
+    <a class="button secondary" href="{% url 'lesson_index' %}">All lessons</a>
+    {% if next_lesson %}
+      <a class="button primary" href="{% url 'lesson_detail' next_lesson.slug %}">
+        Next: {{ next_lesson.title }}
+      </a>
+    {% endif %}
+  </nav>
 {% endblock %}

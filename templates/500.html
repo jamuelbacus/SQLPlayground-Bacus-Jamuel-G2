@@ -1,6 +1,14 @@
-{% extends "base_public.html" %}
+{% extends "base.html" %}
 
 {% block title %}Server error | SQL Playground{% endblock %}
+
+{% block header %}
+  <header class="site-header">
+    <div class="container header-inner">
+      {% include "partials/brand.html" with brand_href="/" brand_label="SQL Playground home" %}
+    </div>
+  </header>
+{% endblock %}
 
 {% block content %}
   <section class="card empty-state">
@@ -9,6 +17,6 @@
     <p class="muted">
       The request could not be completed. Please try again in a moment.
     </p>
-    <a class="btn btn-primary" href="{% url 'home' %}">Back to home</a>
+    <a class="btn btn-primary" href="/">Back to home</a>
   </section>
 {% endblock %}

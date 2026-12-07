@@ -25,6 +25,34 @@ GIF_1X1 = (
 )
 
 
+class HomeRedirectTests(TestCase):
+    """Test the landing page access rules."""
+
+    def test_guest_can_open_the_landing_page(self):
+        """Test that a guest can open the landing page."""
+        response = self.client.get(reverse("home"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "home.html")
+
+    def test_logged_in_user_is_redirected_from_home_to_the_dashboard(self):
+        """Test that a logged-in user leaves the landing page."""
+        user = User.objects.create_user(
+            username="returning",
+            email="returning@example.com",
+            password="Str0ngPass!234",
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("home"))
+
+        self.assertRedirects(
+            response,
+            reverse("dashboard"),
+            fetch_redirect_response=False,
+        )
+
+
 class SignUpTests(TestCase):
     """Test sign up."""
 
