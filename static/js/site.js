@@ -302,12 +302,14 @@
     }
 
     var form = rules.closest("form");
-    var password = form ? form.querySelector("#id_password1") : null;
+    var password = form
+      ? form.querySelector("#id_password1, #id_new_password1")
+      : null;
     if (!form || !password) {
       return;
     }
 
-    var confirm = form.querySelector("#id_password2");
+    var confirm = form.querySelector("#id_password2, #id_new_password2");
     var match = form.querySelector("[data-pw-match]");
     var ok = rules.querySelector("[data-pw-ok]");
     var items = {};

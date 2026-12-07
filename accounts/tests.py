@@ -1384,3 +1384,130 @@ class PasswordResetTests(TestCase):
         self.assertTemplateUsed(response, "accounts/password_reset_done.html")
         self.assertContains(response, "Check your email")
         self.assertContains(response, "If an account exists for that address")
+
+    def test_reset_confirm_page_shows_two_password_fields(self):
+        """Test that the reset confirm page asks for the password twice."""
+        form_path = self.client.get(self.reset_link()).url
+
+        response = self.client.get(form_path)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "accounts/password_reset_confirm.html")
+        self.assertContains(response, 'id="id_new_password1"')
+        self.assertContains(response, 'id="id_new_password2"')
+        self.assertContains(response, "Confirm new password")
+        self.assertContains(response, "password-rules")
+
+    def test_reset_link_sets_a_new_password(self):
+        """Test that a valid reset link saves the new password."""
+        form_path = self.client.get(self.reset_link()).url
+
+        response = self.client.post(
+            form_path,
+            {
+                "new_password1": "An0ther!Pass456",
+                "new_password2": "An0ther!Pass456",
+            },
+        )
+
+        self.assertRedirects(response, reverse("password_reset_complete"))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("An0ther!Pass456"))
+
+    def test_new_passwords_must_match(self):
+        """Test that the two new passwords must match."""
+        form_path = self.client.get(self.reset_link()).url
+
+        response = self.client.post(
+            form_path,
+            {
+                "new_password1": "An0ther!Pass456",
+                "new_password2": "D1fferent!Pass789",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("new_password2", response.context["form"].errors)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("Str0ngPass!234"))
+
+    def test_weak_new_password_is_rejected(self):
+        """Test that a weak new password is rejected."""
+        form_path = self.client.get(self.reset_link()).url
+
+        response = self.client.post(
+            form_path,
+            {
+                "new_password1": "123456789",
+                "new_password2": "123456789",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("new_password2", response.context["form"].errors)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("Str0ngPass!234"))
+
+    def test_invalid_token_shows_an_expired_message(self):
+        """Test that an invalid token shows the expired message."""
+        path = self.reset_link()
+        uidb64 = path.strip("/").split("/")[1]
+        bad_path = reverse(
+            "password_reset_confirm",
+            kwargs={"uidb64": uidb64, "token": "bad-token"},
+        )
+
+        response = self.client.get(bad_path)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "This link has expired")
+        self.assertContains(response, "Request a new link")
+
+    def test_used_link_cannot_be_used_twice(self):
+        """Test that a used reset link cannot be used again."""
+        form_path = self.client.get(self.reset_link()).url
+        payload = {
+            "new_password1": "An0ther!Pass456",
+            "new_password2": "An0ther!Pass456",
+        }
+        self.client.post(form_path, payload)
+
+        response = self.client.post(
+            form_path,
+            {
+                "new_password1": "Th1rd!Pass789",
+                "new_password2": "Th1rd!Pass789",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "This link has expired")
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("An0ther!Pass456"))
+
+    def test_reset_complete_page_loads(self):
+        """Test that the complete page links to login."""
+        response = self.client.get(reverse("password_reset_complete"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "accounts/password_reset_complete.html")
+        self.assertContains(response, "Password changed")
+        self.assertContains(response, reverse("login"))
+
+    def test_login_works_with_the_new_password(self):
+        """Test that the user can log in with the new password."""
+        form_path = self.client.get(self.reset_link()).url
+        self.client.post(
+            form_path,
+            {
+                "new_password1": "An0ther!Pass456",
+                "new_password2": "An0ther!Pass456",
+            },
+        )
+
+        self.assertTrue(
+            self.client.login(username="jamuel", password="An0ther!Pass456")
+        )
+        self.assertFalse(
+            self.client.login(username="jamuel", password="Str0ngPass!234")
+        )
