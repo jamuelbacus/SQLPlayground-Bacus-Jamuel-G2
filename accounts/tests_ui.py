@@ -39,11 +39,10 @@ class PublicChromeTests(TestCase):
         )
         self.client.force_login(user)
 
-        response = self.client.get(reverse("home"))
+        response = self.client.get(reverse("learner_dashboard"))
 
-        self.assertContains(response, "Dashboard")
-        self.assertContains(response, "Profile")
-        self.assertContains(response, "Log out")
+        for label in ("Dashboard", "Lessons", "Sandbox", "Profile", "Log out"):
+            self.assertContains(response, label)
 
     def test_theme_toggle_and_site_script_are_present(self):
         """Test that the theme toggle and site script are present."""
@@ -60,6 +59,7 @@ class PublicChromeTests(TestCase):
         self.assertContains(response, 'id="main-content"')
         self.assertContains(response, "data-menu-toggle")
         self.assertContains(response, "data-mobile-menu")
+        self.assertContains(response, 'id="site-mobile-menu"')
 
     def test_home_has_full_landing_sections(self):
         """Test that the home has full landing sections."""
@@ -71,6 +71,14 @@ class PublicChromeTests(TestCase):
         self.assertContains(response, 'id="about"')
         self.assertContains(response, 'id="faq"')
         self.assertContains(response, "Ready to write your first query?")
+        self.assertContains(
+            response,
+            "Practice real SQL, see results instantly, and learn from clear feedback.",
+        )
+        self.assertNotContains(
+            response,
+            "Practice real queries against sample databases",
+        )
 
     def test_product_preview_runs_on_click(self):
         """Test that the product preview runs on click."""
@@ -100,16 +108,15 @@ class AuthScreenTests(TestCase):
         response = self.client.get(reverse("login"))
 
         for text in (
-            "Welcome Back.",
+            "Welcome Back!",
             "Username or email",
             "Remember me",
             "Forgot password?",
-            "Continue with Google",
             "Create account",
         ):
             self.assertContains(response, text)
         self.assertContains(response, "data-password-toggle")
-        self.assertContains(response, "disabled")
+        self.assertNotContains(response, "Continue with Google")
 
     def test_signup_screen_has_expected_controls(self):
         """Test that the signup screen has expected controls."""
@@ -117,28 +124,56 @@ class AuthScreenTests(TestCase):
 
         for text in (
             "Create Your Account",
+            "Set up your account to get started.",
             "Full Name",
             "First name",
             "Last name",
             "Username",
             "Email address",
             "Create account",
-            "Continue with Google",
             "Log in",
         ):
             self.assertContains(response, text)
         self.assertContains(response, "data-password-toggle")
+        self.assertNotContains(response, "Continue with Google")
         self.assertNotContains(response, "Contact number")
 
-    def test_signup_placeholders_are_generic(self):
-        """Test that the signup placeholders are generic."""
+    def test_signup_placeholders_match_the_labels(self):
+        """Test that each signup placeholder matches its label."""
         response = self.client.get(reverse("signup"))
 
-        self.assertContains(response, 'placeholder="First name"')
-        self.assertContains(response, 'placeholder="Last name"')
-        self.assertContains(response, 'placeholder="Choose a username"')
+        for placeholder in (
+            "First name",
+            "Last name",
+            "Username",
+            "Email address",
+            "Password",
+            "Confirm password",
+        ):
+            with self.subTest(placeholder=placeholder):
+                self.assertContains(response, f'placeholder="{placeholder}"')
         self.assertNotContains(response, "Jamuel")
         self.assertNotContains(response, "Bacus")
+
+    def test_signup_username_help_reveals_on_focus(self):
+        """Test that the username help is progressive."""
+        response = self.client.get(reverse("signup"))
+
+        self.assertContains(response, "help-text help-text--reveal")
+        self.assertContains(response, 'aria-describedby="id_username_helptext"')
+
+    def test_signup_confirm_password_has_no_redundant_help(self):
+        """Test that the confirm password has no repeated help text."""
+        response = self.client.get(reverse("signup"))
+
+        self.assertNotContains(response, "Enter the same password as before")
+
+    def test_login_placeholders_match_the_labels(self):
+        """Test that each login placeholder matches its label."""
+        response = self.client.get(reverse("login"))
+
+        self.assertContains(response, 'placeholder="Username or email"')
+        self.assertContains(response, 'placeholder="Password"')
 
     def test_signup_has_live_password_rules(self):
         """Test that the signup has live password rules."""
@@ -195,3 +230,26 @@ class AppChromeTests(TestCase):
         self.assertContains(response, "data-app-header")
         self.assertContains(response, "Log out")
         self.assertNotContains(response, "Contact number")
+
+    def test_sandbox_has_mobile_tabs_and_save_query_link(self):
+        """Test that the sandbox has tabs and a save query link."""
+        response = self.client.get(reverse("sandbox"))
+
+        self.assertContains(response, "data-sandbox-tabs")
+        for tab in ("editor", "results", "schema"):
+            self.assertContains(response, f'data-sandbox-tab="{tab}"')
+            self.assertContains(response, f'data-sandbox-panel="{tab}"')
+        self.assertContains(response, "data-save-query")
+
+    def test_app_header_uses_the_shared_mobile_menu_id(self):
+        """Test that the app header uses the shared mobile menu id."""
+        response = self.client.get(reverse("learner_dashboard"))
+
+        self.assertContains(response, 'id="site-mobile-menu"')
+        self.assertContains(response, "data-menu-toggle")
+
+    def test_brand_link_goes_to_the_dashboard(self):
+        """Test that the brand link goes to the dashboard."""
+        response = self.client.get(reverse("learner_dashboard"))
+
+        self.assertContains(response, 'class="brand" href="/dashboard/"')

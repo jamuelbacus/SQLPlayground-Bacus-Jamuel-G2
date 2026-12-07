@@ -12,13 +12,33 @@
         Each lesson checks your query against the sample database.
       </p>
     </div>
+  </section>
+
+  <section class="card lesson-progress-panel">
+    <div>
+      <p class="eyebrow">Lesson progress</p>
+      <h2>{{ completed_count }} of {{ total_lessons }} lessons completed</h2>
+    </div>
     <div class="progress-summary">
-      <strong>{{ completed_count }} of {{ total_lessons }} completed</strong>
       <div class="progress-bar" aria-label="Lesson progress">
         <span style="width: {{ progress_percent }}%;"></span>
       </div>
+      <strong>{{ progress_percent }}% complete</strong>
     </div>
+    {% if current_lesson %}
+      <a class="button primary" href="{% url 'lesson_detail' current_lesson.slug %}">
+        Continue lesson {{ current_lesson.order }}
+      </a>
+    {% else %}
+      <a class="button primary" href="{% url 'sandbox' %}">Open sandbox</a>
+    {% endif %}
   </section>
+
+  <ul class="lesson-legend" aria-label="Lesson status legend">
+    <li><span class="status-dot status-dot--complete"></span>Completed</li>
+    <li><span class="status-dot status-dot--current"></span>In progress</li>
+    <li><span class="status-dot"></span>Not started</li>
+  </ul>
 
   {% for level in levels %}
     <section class="level-section">
@@ -26,25 +46,28 @@
         <h2>{{ level.name }}</h2>
         <span class="muted">{{ level.lessons|length }} lessons</span>
       </div>
+      <p class="level-description muted">{{ level.description }}</p>
       <div class="lesson-grid">
         {% for item in level.lessons %}
-          <a
-            class="card lesson-card{% if item.completed %} is-complete{% elif item.current %} is-current{% endif %}"
-            href="{% url 'lesson_detail' item.lesson.slug %}"
-          >
-            <span class="lesson-number">{{ item.lesson.order }}</span>
-            <span class="pill">{{ item.lesson.concept }}</span>
+          <a class="card lesson-card{% if item.completed %} is-complete{% elif item.in_progress %} is-current{% endif %}" href="{% url 'lesson_detail' item.lesson.slug %}">
+            <div class="lesson-card-top">
+              <span class="pill">{{ item.lesson.concept }}</span>
+              <span class="lesson-number">{{ item.lesson.order }}</span>
+            </div>
             <h3>{{ item.lesson.title }}</h3>
             <p class="muted">{{ item.lesson.summary }}</p>
-            <span class="lesson-status">
+            <div class="lesson-status-row">
               {% if item.completed %}
-                Completed
-              {% elif item.current %}
-                Continue lesson
+                <span class="status-pill success">Completed</span>
+                <span class="lesson-status">Review lesson</span>
+              {% elif item.in_progress %}
+                <span class="status-pill warning">In progress</span>
+                <span class="lesson-status">Continue lesson</span>
               {% else %}
-                Start lesson
+                <span class="status-pill">Not started</span>
+                <span class="lesson-status">Start lesson</span>
               {% endif %}
-            </span>
+            </div>
           </a>
         {% endfor %}
       </div>

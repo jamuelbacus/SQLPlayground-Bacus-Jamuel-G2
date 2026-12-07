@@ -9,7 +9,15 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 
-from lessons.curriculum import LESSONS, LESSONS_BY_SLUG, lessons_for_level, next_lesson
+from lessons.curriculum import (
+    LESSONS,
+    LESSONS_BY_SLUG,
+    LEVEL_SUMMARIES,
+    LEVELS,
+    lessons_for_level,
+    next_lesson,
+    previous_lesson,
+)
 from lessons.engine import (
     MAXIMUM_ROWS,
     QueryError,
@@ -279,6 +287,17 @@ class CurriculumTests(SimpleTestCase):
         self.assertEqual(next_lesson(LESSONS[0]), LESSONS[1])
         self.assertIsNone(next_lesson(LESSONS[-1]))
 
+    def test_previous_lesson_follows_curriculum_order(self):
+        """Test that the previous lesson follows curriculum order."""
+        self.assertEqual(previous_lesson(LESSONS[1]), LESSONS[0])
+        self.assertIsNone(previous_lesson(LESSONS[0]))
+
+    def test_level_summaries_cover_every_level(self):
+        """Test that every level has a short summary."""
+        self.assertEqual(set(LEVEL_SUMMARIES), set(LEVELS))
+        for summary in LEVEL_SUMMARIES.values():
+            self.assertTrue(summary.strip())
+
 
 class LessonProgressTests(TestCase):
     """Test lesson progress."""
@@ -374,6 +393,7 @@ class LessonViewTests(TestCase):
         self.assertEqual(response.context["completed_count"], 1)
         self.assertContains(response, "Completed")
         self.assertContains(response, "Continue lesson")
+        self.assertContains(response, "In progress")
 
     def test_detail_shows_task_starter_and_hint(self):
         """Test that the detail shows task starter and hint."""
@@ -385,6 +405,56 @@ class LessonViewTests(TestCase):
         self.assertContains(response, escape(lesson.task))
         self.assertContains(response, escape(lesson.starter_sql))
         self.assertContains(response, escape(lesson.hint))
+
+    def test_index_shows_progress_panel_legend_and_level_summaries(self):
+        """Test that the index explains progress and levels."""
+        response = self.client.get(reverse("lesson_index"))
+
+        self.assertContains(response, "Lesson progress")
+        self.assertContains(response, "Continue lesson 1")
+        for label in ("Completed", "In progress", "Not started"):
+            self.assertContains(response, label)
+        for summary in LEVEL_SUMMARIES.values():
+            self.assertContains(response, summary)
+
+    def test_detail_shows_position_attempts_and_schema(self):
+        """Test that the detail shows position, attempts, and tables."""
+        LessonProgress.objects.create(
+            user=self.learner,
+            lesson_slug="filter-rows",
+            attempts=2,
+        )
+
+        response = self.client.get(reverse("lesson_detail", args=["filter-rows"]))
+
+        self.assertContains(response, "Lesson 2 of 8")
+        self.assertContains(response, "2 attempts")
+        self.assertContains(response, "Tables you can use")
+        self.assertContains(response, "students")
+        self.assertContains(response, "Previous:")
+        self.assertContains(response, "Next:")
+        self.assertEqual(response.context["lesson_number"], 2)
+        self.assertEqual(response.context["total_lessons"], 8)
+        self.assertEqual(response.context["previous_lesson"], LESSONS[0])
+        self.assertEqual(response.context["next_lesson"], LESSONS[2])
+        self.assertEqual(len(response.context["database_schema"]), 3)
+
+    def test_reset_restores_the_starter_sql(self):
+        """Test that reset clears the saved editor state."""
+        detail_url = reverse("lesson_detail", args=["select-columns"])
+        lesson = LESSONS_BY_SLUG["select-columns"]
+        self.client.post(
+            reverse("lesson_check", args=["select-columns"]),
+            {"sql": "SELECT 1;"},
+        )
+        self.assertIn("lesson_sql_select-columns", self.client.session)
+
+        response = self.client.get(f"{detail_url}?reset=1")
+
+        self.assertRedirects(response, detail_url)
+        self.assertNotIn("lesson_sql_select-columns", self.client.session)
+        page = self.client.get(detail_url)
+        self.assertContains(page, escape(lesson.starter_sql))
 
     def test_unknown_lesson_returns_404(self):
         """Test that the unknown lesson returns 404."""

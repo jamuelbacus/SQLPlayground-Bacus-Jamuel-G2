@@ -45,7 +45,6 @@ class SignUpForm(UserCreationForm):
         required=True,
         widget=forms.TextInput(
             attrs={
-                "placeholder": "First name",
                 "autocomplete": "given-name",
                 "autofocus": True,
             }
@@ -54,16 +53,12 @@ class SignUpForm(UserCreationForm):
     last_name = forms.CharField(
         max_length=150,
         required=True,
-        widget=forms.TextInput(
-            attrs={"placeholder": "Last name", "autocomplete": "family-name"}
-        ),
+        widget=forms.TextInput(attrs={"autocomplete": "family-name"}),
     )
     email = forms.EmailField(
         label="Email address",
         required=True,
-        widget=forms.EmailInput(
-            attrs={"placeholder": "you@example.com", "autocomplete": "email"}
-        ),
+        widget=forms.EmailInput(attrs={"autocomplete": "email"}),
     )
 
     class Meta:
@@ -84,7 +79,10 @@ class SignUpForm(UserCreationForm):
         super().__init__(*args, **kwargs)
         username = self.fields["username"]
         username.widget.attrs.update(
-            {"autocomplete": "username", "placeholder": "Choose a username"}
+            {
+                "autocomplete": "username",
+                "aria-describedby": "id_username_helptext",
+            }
         )
         username.widget.attrs.pop("autofocus", None)
         username.help_text = (
@@ -95,9 +93,12 @@ class SignUpForm(UserCreationForm):
         self.fields["password1"].widget.attrs["aria-describedby"] = "password-rules"
         self.fields["password2"].widget.attrs["autocomplete"] = "new-password"
         self.fields["password2"].label = "Confirm password"
-        for field in self.fields.values():
+        self.fields["password2"].help_text = ""
+        for name, field in self.fields.items():
             if field.widget.input_type != "checkbox":
+                label = field.label or name.replace("_", " ").capitalize()
                 field.widget.attrs.setdefault("class", "form-input")
+                field.widget.attrs.setdefault("placeholder", label)
 
     def clean_username(self):
         """Reject a username that already exists."""
@@ -143,16 +144,13 @@ class AccountLoginForm(AuthenticationForm):
         """Style the login fields and set their attributes."""
         super().__init__(*args, **kwargs)
         self.fields["username"].label = "Username or email"
-        self.fields["username"].widget.attrs.update(
-            {
-                "autocomplete": "username",
-                "placeholder": "Username or email address",
-            }
-        )
+        self.fields["username"].widget.attrs.update({"autocomplete": "username"})
         self.fields["password"].widget.attrs["autocomplete"] = "current-password"
-        for field in self.fields.values():
+        for name, field in self.fields.items():
             if field.widget.input_type != "checkbox":
+                label = field.label or name.replace("_", " ").capitalize()
                 field.widget.attrs.setdefault("class", "form-input")
+                field.widget.attrs.setdefault("placeholder", label)
 
     def clean(self):
         """Allow a username or an email address as the login."""

@@ -15,6 +15,8 @@ from django.utils import timezone
 from dashboard.forms import AdminUserCreateForm, AdminUserEditForm
 from dashboard.models import QueryHistory, SavedQuery
 from dashboard.views import _is_last_active_administrator
+from lessons.curriculum import LESSONS
+from lessons.models import LessonProgress
 from sqlplayground.test_helpers import csrf_token_from_response, post_with_csrf_token
 
 User = get_user_model()
@@ -89,6 +91,34 @@ class DashboardAccessTests(TestCase):
         response = self.client.get(reverse("learner_dashboard"))
 
         self.assertEqual(response.status_code, 403)
+
+    def test_learner_dashboard_shows_one_progress_panel(self):
+        """Test that the learner dashboard has one progress panel."""
+        self.client.force_login(self.learner)
+
+        response = self.client.get(reverse("learner_dashboard"))
+
+        self.assertContains(response, "Lesson progress")
+        self.assertContains(response, "Continue lesson 1")
+        self.assertNotContains(response, "Overall lesson progress")
+        self.assertNotContains(response, "Continue learning")
+        self.assertNotContains(response, ">Open lessons<")
+        self.assertNotIn("sample_database_count", response.context)
+
+    def test_learner_dashboard_offers_the_sandbox_after_all_lessons(self):
+        """Test that a finished learner is sent to the sandbox."""
+        for lesson in LESSONS:
+            LessonProgress.objects.create(
+                user=self.learner,
+                lesson_slug=lesson.slug,
+                completed_at=timezone.now(),
+            )
+        self.client.force_login(self.learner)
+
+        response = self.client.get(reverse("learner_dashboard"))
+
+        self.assertContains(response, "Open sandbox")
+        self.assertNotContains(response, "Continue lesson")
 
     def test_dashboard_redirect_sends_learner_to_learner_dashboard(self):
         """Test that the dashboard redirect sends learner to learner dashboard."""
@@ -891,6 +921,30 @@ class AdminUserFormNormalizationTests(TestCase):
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual(form.cleaned_data["username"], "LEARNER1")
         self.assertEqual(form.cleaned_data["email"], "learner1@example.com")
+
+
+class SavedQueryFormPrefillTests(TestCase):
+    """Test that the save query form accepts SQL from the sandbox."""
+
+    def setUp(self):
+        """Set up the test data."""
+        self.learner = User.objects.create_user(
+            username="prefill",
+            email="prefill@example.com",
+            password="Str0ngPass!234",
+        )
+        self.client.force_login(self.learner)
+
+    def test_create_form_prefills_sql_from_the_query_string(self):
+        """Test that the SQL query string fills the form."""
+        response = self.client.get(
+            reverse("saved_query_create"),
+            {"sql": "SELECT * FROM students;"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "SELECT * FROM students;")
+        self.assertEqual(response.context["prefill_sql"], "SELECT * FROM students;")
 
 
 class SavedQueryCsrfTests(TestCase):

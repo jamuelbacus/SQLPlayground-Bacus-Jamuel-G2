@@ -10,6 +10,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 LEVELS = ("Beginner", "Intermediate", "Advanced")
+LEVEL_SUMMARIES = {
+    "Beginner": "Read, filter, and sort rows from one table.",
+    "Intermediate": "Group rows and combine data from more than one table.",
+    "Advanced": "Use aggregates and subqueries to answer harder questions.",
+}
 
 
 @dataclass(frozen=True)
@@ -260,5 +265,13 @@ def next_lesson(lesson: Lesson) -> Lesson | None:
     """Return the lesson after this one, or none."""
     for candidate in LESSONS:
         if candidate.order == lesson.order + 1:
+            return candidate
+    return None
+
+
+def previous_lesson(lesson: Lesson) -> Lesson | None:
+    """Return the lesson before this one, or none."""
+    for candidate in LESSONS:
+        if candidate.order == lesson.order - 1:
             return candidate
     return None

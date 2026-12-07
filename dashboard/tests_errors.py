@@ -39,6 +39,29 @@ class CustomErrorHandlingTests(TestCase):
         self.assertTemplateUsed(response, "404.html")
         self.assertNotContains(response, "Traceback", status_code=404)
 
+    def test_404_uses_app_header_when_logged_in(self):
+        """Test that the 404 page uses the app header for learners."""
+        response = self.client.get(reverse("saved_query_detail", args=[999999]))
+
+        self.assertContains(response, "data-app-header", status_code=404)
+        self.assertContains(response, "Log out", status_code=404)
+
+    def test_404_uses_public_header_for_guests(self):
+        """Test that the 404 page uses the public header for guests."""
+        self.client.logout()
+
+        response = self.client.get("/missing-page/")
+
+        self.assertNotContains(response, "data-app-header", status_code=404)
+        self.assertContains(response, "Create account", status_code=404)
+
+    def test_403_uses_the_shared_header_for_the_signed_in_role(self):
+        """Test that the 403 page keeps the signed-in header."""
+        response = self.client.get(reverse("administrator_dashboard"))
+
+        self.assertTemplateUsed(response, "403.html")
+        self.assertContains(response, "data-app-header", status_code=403)
+
     def test_unknown_lesson_slug_uses_custom_404(self):
         """Test that the unknown lesson slug uses custom 404."""
         response = self.client.get(reverse("lesson_detail", args=["does-not-exist"]))
@@ -60,6 +83,8 @@ class CustomErrorHandlingTests(TestCase):
 
         self.assertEqual(response.status_code, 500)
         self.assertTemplateUsed(response, "500.html")
+        self.assertNotContains(response, "data-app-header", status_code=500)
+        self.assertNotContains(response, "Log out", status_code=500)
         for sensitive in (
             "Traceback",
             "DatabaseError",
