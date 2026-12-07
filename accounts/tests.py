@@ -1485,6 +1485,17 @@ class PasswordResetTests(TestCase):
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("An0ther!Pass456"))
 
+    def test_email_greeting_keeps_name_characters(self):
+        """Test that the email greeting is not HTML escaped."""
+        self.user.first_name = "O'Brien"
+        self.user.last_name = "Smith & Co"
+        self.user.save()
+
+        self.request_reset(self.user.email)
+
+        self.assertIn("Hello O'Brien Smith & Co,", mail.outbox[0].body)
+        self.assertNotIn("&#x27;", mail.outbox[0].body)
+
     def test_reset_complete_page_loads(self):
         """Test that the complete page links to login."""
         response = self.client.get(reverse("password_reset_complete"))
