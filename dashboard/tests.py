@@ -98,8 +98,15 @@ class DashboardAccessTests(TestCase):
 
         response = self.client.get(reverse("learner_dashboard"))
 
+        self.assertContains(response, "Welcome back, Learner One!")
         self.assertContains(response, "Lesson progress")
-        self.assertContains(response, "Continue lesson 1")
+        self.assertContains(response, "0 of 8 lessons completed")
+        self.assertContains(response, "Continue Lesson")
+        self.assertContains(response, "progress-ring")
+        self.assertContains(response, "Saved Queries")
+        self.assertContains(response, "Queries Run")
+        self.assertNotContains(response, "Learner Dashboard")
+        self.assertNotContains(response, "Your progress")
         self.assertNotContains(response, "Overall lesson progress")
         self.assertNotContains(response, "Continue learning")
         self.assertNotContains(response, ">Open lessons<")
