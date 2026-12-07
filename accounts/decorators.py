@@ -6,7 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
 
-INACTIVE_ACCOUNT_MESSAGE = "This account is inactive. Please contact an administrator."
+INACTIVE_ACCOUNT_MESSAGE = "This account is inactive. Contact an administrator."
 
 
 def _session_user_is_inactive(request):

@@ -32,10 +32,10 @@ def signup(request):
             form.save()
             messages.success(
                 request,
-                "Your account was created successfully. Please log in.",
+                "Account created. Log in.",
             )
             return redirect("login")
-        messages.error(request, "Please correct the errors below.")
+        messages.error(request, "Check the errors below.")
     else:
         form = SignUpForm()
 
@@ -85,9 +85,9 @@ def profile_edit(request):
         form = ProfileForm(request.POST, request.FILES, instance=request.user)
         if form.is_valid():
             form.save()
-            messages.success(request, "Your profile was updated successfully.")
+            messages.success(request, "Profile updated.")
             return redirect("profile")
-        messages.error(request, "Please correct the errors below.")
+        messages.error(request, "Check the errors below.")
     else:
         form = ProfileForm(instance=request.user)
 
@@ -102,9 +102,9 @@ def password_change(request):
         if form.is_valid():
             user = form.save()
             update_session_auth_hash(request, user)
-            messages.success(request, "Your password was changed successfully.")
+            messages.success(request, "Password changed.")
             return redirect("profile")
-        messages.error(request, "Please correct the errors below.")
+        messages.error(request, "Check the errors below.")
     else:
         form = AccountPasswordChangeForm(request.user)
 

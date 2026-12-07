@@ -55,7 +55,7 @@ class AdminUserCreateForm(UserCreationForm):
         """Normalize the email and reject a duplicate."""
         email = self.cleaned_data["email"].strip().lower()
         if CustomUser.objects.filter(email__iexact=email).exists():
-            raise ValidationError("An account with this email address already exists.")
+            raise ValidationError("An account already uses this email.")
         return email
 
 
@@ -109,7 +109,7 @@ class AdminUserEditForm(forms.ModelForm):
         if self.instance.pk:
             duplicates = duplicates.exclude(pk=self.instance.pk)
         if duplicates.exists():
-            raise ValidationError("An account with this email address already exists.")
+            raise ValidationError("An account already uses this email.")
         return email
 
 

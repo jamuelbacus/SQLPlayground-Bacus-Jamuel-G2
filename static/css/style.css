@@ -947,6 +947,7 @@ samp {
   display: grid;
   place-items: center;
   min-height: calc(100vh - 11rem);
+  min-height: calc(100dvh - 11rem);
   padding-block: 3rem;
   padding-inline: var(--page-gutter);
 }
@@ -965,6 +966,7 @@ samp {
 .auth-card {
   width: 100%;
   padding: clamp(1.5rem, 4vw, 2.25rem);
+  overflow-wrap: anywhere;
 }
 
 .auth-card h1 {
@@ -1077,7 +1079,7 @@ samp {
 .auth-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 1rem;
   flex-wrap: wrap;
   margin: 0.15rem 0 1.3rem;
@@ -1101,18 +1103,6 @@ samp {
 
 .form-group--checkbox {
   margin-bottom: 0.85rem;
-}
-
-.auth-link {
-  color: var(--muted);
-  font-size: 0.86rem;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.auth-link[aria-disabled="true"] {
-  cursor: not-allowed;
-  opacity: 0.78;
 }
 
 .auth-switch {
