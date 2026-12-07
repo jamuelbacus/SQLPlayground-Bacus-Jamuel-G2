@@ -4,6 +4,8 @@ from django import forms
 from django.contrib.auth.forms import (
     AuthenticationForm,
     PasswordChangeForm,
+    PasswordResetForm,
+    SetPasswordForm,
     UserCreationForm,
 )
 from django.core.exceptions import ValidationError
@@ -240,3 +242,41 @@ class AccountPasswordChangeForm(PasswordChangeForm):
         self.fields["new_password2"].label = "Confirm new password"
         for field in self.fields.values():
             field.widget.attrs.setdefault("class", "form-input")
+
+
+class AccountPasswordResetForm(PasswordResetForm):
+    """Password reset request form styled like the other account forms."""
+
+    def __init__(self, *args, **kwargs):
+        """Style the reset request email field."""
+        super().__init__(*args, **kwargs)
+        self.fields["email"].label = "Email address"
+        self.fields["email"].widget.attrs.update(
+            {
+                "class": "form-input",
+                "placeholder": "Email address",
+                "autofocus": True,
+            }
+        )
+
+
+class AccountSetPasswordForm(SetPasswordForm):
+    """Set-new-password form styled like the other account forms."""
+
+    def __init__(self, *args, **kwargs):
+        """Style both new password fields."""
+        super().__init__(*args, **kwargs)
+        first = self.fields["new_password1"]
+        second = self.fields["new_password2"]
+        first.label = "New password"
+        second.label = "Confirm new password"
+        first.help_text = ""
+        second.help_text = ""
+        for field in (first, second):
+            field.widget.attrs.update(
+                {
+                    "autocomplete": "new-password",
+                    "class": "form-input",
+                    "placeholder": field.label,
+                }
+            )

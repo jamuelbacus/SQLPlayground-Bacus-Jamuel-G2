@@ -11,7 +11,11 @@ from django.urls import reverse
 from PIL import Image
 
 from accounts.decorators import INACTIVE_ACCOUNT_MESSAGE
-from accounts.forms import ProfileForm
+from accounts.forms import (
+    AccountPasswordResetForm,
+    AccountSetPasswordForm,
+    ProfileForm,
+)
 from dashboard.models import QueryHistory, SavedQuery
 from lessons.models import LessonProgress
 from sqlplayground.test_helpers import post_with_csrf_token
@@ -1265,3 +1269,37 @@ class UserRoleConstraintTests(TestCase):
                 cursor, User._meta.db_table
             )
         self.assertIn("customuser_role_active_idx", constraints)
+
+
+class PasswordResetFormTests(TestCase):
+    """Test the password reset forms."""
+
+    def test_reset_request_form_styles_the_email_field(self):
+        """Test that the reset request form styles the email field."""
+        form = AccountPasswordResetForm()
+        email = form.fields["email"]
+
+        self.assertEqual(email.label, "Email address")
+        self.assertEqual(email.widget.attrs["placeholder"], "Email address")
+        self.assertEqual(email.widget.attrs["class"], "form-input")
+        self.assertEqual(email.widget.attrs["autocomplete"], "email")
+
+    def test_set_password_form_styles_both_fields(self):
+        """Test that the set password form styles both fields."""
+        user = User.objects.create_user(
+            username="jamuel",
+            email="jamuel@example.com",
+            password="Str0ngPass!234",
+        )
+        form = AccountSetPasswordForm(user)
+        first = form.fields["new_password1"]
+        second = form.fields["new_password2"]
+
+        self.assertEqual(first.label, "New password")
+        self.assertEqual(second.label, "Confirm new password")
+        self.assertEqual(first.widget.attrs["placeholder"], "New password")
+        self.assertEqual(second.widget.attrs["placeholder"], "Confirm new password")
+        self.assertEqual(first.widget.attrs["autocomplete"], "new-password")
+        self.assertEqual(second.widget.attrs["autocomplete"], "new-password")
+        self.assertEqual(first.widget.attrs["class"], "form-input")
+        self.assertEqual(second.widget.attrs["class"], "form-input")
