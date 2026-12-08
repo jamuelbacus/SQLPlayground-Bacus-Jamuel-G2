@@ -868,7 +868,7 @@ python manage.py test --settings=sqlplayground.settings_test
 
 ```text
 Found 340 test(s).
-Ran 340 tests in 413.675s
+Ran 340 tests in 368.377s
 
 OK
 ```
