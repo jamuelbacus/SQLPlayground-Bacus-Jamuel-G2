@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -22,15 +24,17 @@ class LessonProgress(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["lesson_slug"]
+        """Order progress and add its constraints and index."""
+
+        ordering: ClassVar[list[str]] = ["lesson_slug"]
         unique_together = ("user", "lesson_slug")
-        constraints = [
+        constraints: ClassVar[list] = [
             models.CheckConstraint(
                 condition=Q(lesson_slug__in=LESSON_SLUGS),
                 name="lessonprogress_slug_valid",
             )
         ]
-        indexes = [
+        indexes: ClassVar[list] = [
             models.Index(
                 fields=["user", "completed_at"],
                 name="lessonprogress_done_idx",
@@ -38,4 +42,5 @@ class LessonProgress(models.Model):
         ]
 
     def __str__(self):
+        """Return the user and lesson slug."""
         return f"{self.user.username}: {self.lesson_slug}"

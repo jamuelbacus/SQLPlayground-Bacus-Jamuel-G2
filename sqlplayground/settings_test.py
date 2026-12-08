@@ -12,11 +12,21 @@ Production settings are unchanged. Django uses an in-memory SQLite database
 for the test run.
 """
 
-from .settings import *  # noqa: F401,F403
+from .settings import *
 
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": ":memory:",
     }
+}
+
+# Tests must not need a collected static manifest.
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    },
 }

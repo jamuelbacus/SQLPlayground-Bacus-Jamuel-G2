@@ -15,7 +15,9 @@ from .forms import (
 
 
 def home(request):
-    """Public landing page for SQL Playground."""
+    """Send logged-in users to their dashboard, or show the landing page."""
+    if request.user.is_authenticated:
+        return redirect("dashboard")
     return render(request, "home.html")
 
 
@@ -30,10 +32,10 @@ def signup(request):
             form.save()
             messages.success(
                 request,
-                "Your account was created successfully. Please log in.",
+                "Account created. Log in.",
             )
             return redirect("login")
-        messages.error(request, "Please correct the errors below.")
+        messages.error(request, "Check the errors below.")
     else:
         form = SignUpForm()
 
@@ -48,6 +50,7 @@ class AccountLoginView(LoginView):
     redirect_authenticated_user = True
 
     def form_valid(self, form):
+        """Set the session lifetime from the remember-me choice."""
         response = super().form_valid(form)
         if form.cleaned_data.get("remember_me"):
             self.request.session.set_expiry(60 * 60 * 24 * 30)
@@ -62,6 +65,7 @@ class AccountLogoutView(LogoutView):
     next_page = reverse_lazy("login")
 
     def post(self, request, *args, **kwargs):
+        """Show a logout message, then end the session."""
         messages.success(request, "You have been logged out.")
         return super().post(request, *args, **kwargs)
 
@@ -81,15 +85,16 @@ def profile_edit(request):
         form = ProfileForm(request.POST, request.FILES, instance=request.user)
         if form.is_valid():
             form.save()
-            messages.success(request, "Your profile was updated successfully.")
+            messages.success(request, "Profile updated.")
             return redirect("profile")
-        messages.error(request, "Please correct the errors below.")
+        messages.error(request, "Check the errors below.")
     else:
         form = ProfileForm(instance=request.user)
 
     return render(request, "accounts/profile_edit.html", {"form": form})
 
 
+@active_required
 @login_required
 def password_change(request):
     """Change the logged-in user's own password."""
@@ -98,9 +103,9 @@ def password_change(request):
         if form.is_valid():
             user = form.save()
             update_session_auth_hash(request, user)
-            messages.success(request, "Your password was changed successfully.")
+            messages.success(request, "Password changed.")
             return redirect("profile")
-        messages.error(request, "Please correct the errors below.")
+        messages.error(request, "Check the errors below.")
     else:
         form = AccountPasswordChangeForm(request.user)
 

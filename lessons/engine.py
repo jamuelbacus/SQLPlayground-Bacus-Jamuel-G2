@@ -11,10 +11,10 @@ import sqlite3
 import time
 from typing import NamedTuple
 
-MAX_ROWS = 200
-MAX_SECONDS = 1.0
-MAX_STEPS = 1_000_000
-MAX_SQL_LENGTH = 5000
+MAXIMUM_ROWS = 200
+MAXIMUM_SECONDS = 1.0
+MAXIMUM_STEPS = 1_000_000
+MAXIMUM_SQL_LENGTH = 5000
 
 BLANK_SQL_MESSAGE = "Please enter a SQL statement."
 TOO_LONG_SQL_MESSAGE = "SQL query is too long."
@@ -62,12 +62,15 @@ class QueryTimeout(QueryError):
 
 
 class QueryResult(NamedTuple):
+    """Hold the columns and rows from one learner query."""
+
     columns: list[str]
     rows: list[tuple]
     truncated: bool = False
 
 
 def _build_connection() -> sqlite3.Connection:
+    """Create and seed an isolated in-memory SQLite database."""
     connection = sqlite3.connect(":memory:")
     connection.executescript(
         """
@@ -91,15 +94,9 @@ def _build_connection() -> sqlite3.Connection:
         );
         """
     )
-    connection.executemany(
-        "INSERT INTO students VALUES (?, ?, ?, ?, ?)", STUDENTS
-    )
-    connection.executemany(
-        "INSERT INTO courses VALUES (?, ?, ?)", COURSES
-    )
-    connection.executemany(
-        "INSERT INTO enrollments VALUES (?, ?, ?, ?)", ENROLLMENTS
-    )
+    connection.executemany("INSERT INTO students VALUES (?, ?, ?, ?, ?)", STUDENTS)
+    connection.executemany("INSERT INTO courses VALUES (?, ?, ?)", COURSES)
+    connection.executemany("INSERT INTO enrollments VALUES (?, ?, ?, ?)", ENROLLMENTS)
     connection.commit()
     return connection
 
@@ -110,16 +107,14 @@ def schema_tables() -> list[dict]:
     try:
         tables = []
         for table_name in TABLE_NAMES:
-            info = connection.execute(
+            table_info = connection.execute(
                 f'PRAGMA table_info("{table_name}")'
             ).fetchall()
-            columns = [row[1] for row in info]
+            columns = [row[1] for row in table_info]
             rows = connection.execute(
                 f'SELECT * FROM "{table_name}" LIMIT 5'
             ).fetchall()
-            tables.append(
-                {"name": table_name, "columns": columns, "rows": rows}
-            )
+            tables.append({"name": table_name, "columns": columns, "rows": rows})
         return tables
     finally:
         connection.close()
@@ -172,16 +167,51 @@ _DENIED_ACTIONS = frozenset(
 
 
 def _authorizer(action, arg1, arg2, dbname, trigger):
+    """Allow only the read-only SQLite actions and functions."""
     if action in _DENIED_ACTIONS:
         return sqlite3.SQLITE_DENY
     if action == sqlite3.SQLITE_FUNCTION:
         name = (arg2 or "").lower()
-        return (
-            sqlite3.SQLITE_OK
-            if name in _ALLOWED_FUNCTIONS
-            else sqlite3.SQLITE_DENY
-        )
+        return sqlite3.SQLITE_OK if name in _ALLOWED_FUNCTIONS else sqlite3.SQLITE_DENY
     return sqlite3.SQLITE_OK if action in _ALLOWED_ACTIONS else sqlite3.SQLITE_DENY
+
+
+def _copy_quoted(sql, index, quote, output):
+    """Copy one quoted character and return the next index and quote state."""
+    char = sql[index]
+    following = sql[index + 1] if index + 1 < len(sql) else ""
+    closing = "]" if quote == "[" else quote
+    output.append(char)
+    if char == closing:
+        if following == closing:
+            output.append(following)
+            return index + 2, quote
+        return index + 1, None
+    return index + 1, quote
+
+
+def _copy_block_comment(sql, index, block_depth, output):
+    """Blank one block comment character and return the next index and depth."""
+    char = sql[index]
+    following = sql[index + 1] if index + 1 < len(sql) else ""
+    if char == "/" and following == "*":
+        output.extend("  ")
+        return index + 2, block_depth + 1
+    if char == "*" and following == "/":
+        output.extend("  ")
+        return index + 2, block_depth - 1
+    output.append("\n" if char in "\r\n" else " ")
+    return index + 1, block_depth
+
+
+def _blank_line_comment(sql, index, output):
+    """Blank one line comment and return the index after it."""
+    output.extend("  ")
+    index += 2
+    while index < len(sql) and sql[index] not in "\r\n":
+        output.append(" ")
+        index += 1
+    return index
 
 
 def _sql_code(sql: str) -> str:
@@ -195,38 +225,15 @@ def _sql_code(sql: str) -> str:
         following = sql[index + 1] if index + 1 < len(sql) else ""
 
         if quote is not None:
-            closing = "]" if quote == "[" else quote
-            output.append(char)
-            if char == closing:
-                if following == closing:
-                    output.append(following)
-                    index += 2
-                    continue
-                quote = None
-            index += 1
+            index, quote = _copy_quoted(sql, index, quote, output)
             continue
 
         if block_depth:
-            if char == "/" and following == "*":
-                block_depth += 1
-                output.extend("  ")
-                index += 2
-                continue
-            if char == "*" and following == "/":
-                block_depth -= 1
-                output.extend("  ")
-                index += 2
-                continue
-            output.append("\n" if char in "\r\n" else " ")
-            index += 1
+            index, block_depth = _copy_block_comment(sql, index, block_depth, output)
             continue
 
         if char == "-" and following == "-":
-            output.extend("  ")
-            index += 2
-            while index < len(sql) and sql[index] not in "\r\n":
-                output.append(" ")
-                index += 1
+            index = _blank_line_comment(sql, index, output)
             continue
         if char == "/" and following == "*":
             block_depth = 1
@@ -241,6 +248,7 @@ def _sql_code(sql: str) -> str:
 
 
 def _skip_quoted(code: str, index: int, quote: str) -> int:
+    """Return the index after a quoted or bracketed identifier."""
     closing = "]" if quote == "[" else quote
     index += 1
     while index < len(code):
@@ -254,22 +262,25 @@ def _skip_quoted(code: str, index: int, quote: str) -> int:
 
 
 def _has_multiple_statements(sql: str, code: str) -> bool:
+    """Return whether the SQL holds more than one statement."""
     index = 0
     while index < len(code):
         char = code[index]
         if char in ("'", '"', "`", "["):
             index = _skip_quoted(code, index, char)
             continue
-        if char == ";" and sqlite3.complete_statement(
-            sql[: index + 1].replace("\r", "\n")
+        if (
+            char == ";"
+            and sqlite3.complete_statement(sql[: index + 1].replace("\r", "\n"))
+            and code[index + 1 :].strip()
         ):
-            if code[index + 1 :].strip():
-                return True
+            return True
         index += 1
     return False
 
 
 def _first_keyword(code: str) -> str:
+    """Return the first SQL keyword in lowercase."""
     text = code.strip()
     if not text:
         return ""
@@ -281,7 +292,7 @@ def validate_read_only_sql(sql: str) -> None:
     text = (sql or "").strip()
     if not text:
         raise QueryError(BLANK_SQL_MESSAGE)
-    if len(text) > MAX_SQL_LENGTH:
+    if len(text) > MAXIMUM_SQL_LENGTH:
         raise QueryError(TOO_LONG_SQL_MESSAGE)
 
     code = _sql_code(text)
@@ -293,6 +304,50 @@ def validate_read_only_sql(sql: str) -> None:
         raise QueryError(MULTIPLE_STATEMENTS_MESSAGE)
 
 
+def _execute_guarded_query(connection, text):
+    """Run one guarded query and return its columns and rows."""
+    connection.execute("PRAGMA query_only = ON")
+    connection.set_authorizer(_authorizer)
+    started = time.monotonic()
+    steps = 0
+    timed_out = False
+
+    def guard():
+        """Stop the query when it exceeds the time or step limit."""
+        nonlocal steps, timed_out
+        steps += 1
+        if time.monotonic() - started > MAXIMUM_SECONDS or steps > MAXIMUM_STEPS:
+            timed_out = True
+            return 1
+        return 0
+
+    # The progress handler runs between SQLite VM steps, so it cannot stop
+    # work performed inside a single C-level function call. The authorizer's
+    # function allowlist is what keeps expensive helpers (readfile,
+    # writefile, randomblob, zeroblob, and future additions) unreachable.
+    connection.set_progress_handler(guard, 1000)
+
+    try:
+        cursor = connection.execute(text)
+        columns = [item[0] for item in (cursor.description or [])]
+        rows = cursor.fetchmany(MAXIMUM_ROWS + 1)
+    except sqlite3.OperationalError as exception:
+        if timed_out:
+            raise QueryTimeout(
+                "This query took too long. Try a simpler query."
+            ) from exception
+        raise QueryError(f"SQL error: {exception}") from exception
+    except (sqlite3.ProgrammingError, sqlite3.Warning) as exception:
+        raise QueryError("Run one SQL statement at a time.") from exception
+    except sqlite3.DatabaseError as exception:
+        if "not authorized" in str(exception).lower():
+            raise QueryError(READ_ONLY_DENIED_MESSAGE) from exception
+        raise QueryError(f"SQL error: {exception}") from exception
+    except sqlite3.Error as exception:
+        raise QueryError(f"SQL error: {exception}") from exception
+    return columns, rows
+
+
 def run_query(sql: str) -> QueryResult:
     """Run one read-only practice query and return its result."""
     text = (sql or "").strip()
@@ -300,54 +355,18 @@ def run_query(sql: str) -> QueryResult:
 
     connection = _build_connection()
     try:
-        connection.execute("PRAGMA query_only = ON")
-        connection.set_authorizer(_authorizer)
-        started = time.monotonic()
-        steps = 0
-        timed_out = False
-
-        def guard():
-            nonlocal steps, timed_out
-            steps += 1
-            if time.monotonic() - started > MAX_SECONDS or steps > MAX_STEPS:
-                timed_out = True
-                return 1
-            return 0
-
-        # The progress handler runs between SQLite VM steps, so it cannot stop
-        # work performed inside a single C-level function call. The authorizer's
-        # function allowlist is what keeps expensive helpers (readfile,
-        # writefile, randomblob, zeroblob, and future additions) unreachable.
-        connection.set_progress_handler(guard, 1000)
-
-        try:
-            cursor = connection.execute(text)
-            columns = [item[0] for item in (cursor.description or [])]
-            rows = cursor.fetchmany(MAX_ROWS + 1)
-        except sqlite3.OperationalError as exc:
-            if timed_out:
-                raise QueryTimeout(
-                    "This query took too long. Try a simpler query."
-                ) from exc
-            raise QueryError(f"SQL error: {exc}") from exc
-        except (sqlite3.ProgrammingError, sqlite3.Warning) as exc:
-            raise QueryError("Run one SQL statement at a time.") from exc
-        except sqlite3.DatabaseError as exc:
-            if "not authorized" in str(exc).lower():
-                raise QueryError(READ_ONLY_DENIED_MESSAGE) from exc
-            raise QueryError(f"SQL error: {exc}") from exc
-        except sqlite3.Error as exc:
-            raise QueryError(f"SQL error: {exc}") from exc
+        columns, rows = _execute_guarded_query(connection, text)
     finally:
         connection.close()
 
-    truncated = len(rows) > MAX_ROWS
+    truncated = len(rows) > MAXIMUM_ROWS
     if truncated:
-        rows = rows[:MAX_ROWS]
+        rows = rows[:MAXIMUM_ROWS]
     return QueryResult(columns, [tuple(row) for row in rows], truncated)
 
 
 def _normalize_cell(value):
+    """Convert a result cell to a comparable value."""
     if value is None:
         return ("none", 0.0)
     if isinstance(value, bool):
@@ -357,9 +376,7 @@ def _normalize_cell(value):
     return ("str", str(value))
 
 
-def results_match(
-    actual: QueryResult, expected: QueryResult, ordered: bool
-) -> bool:
+def results_match(actual: QueryResult, expected: QueryResult, ordered: bool) -> bool:
     """Compare learner results with the lesson reference result."""
     if len(actual.columns) != len(expected.columns):
         return False

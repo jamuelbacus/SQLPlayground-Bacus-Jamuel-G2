@@ -20,7 +20,7 @@
       </div>
       <div class="field-group">
         <label for="sql">SQL</label>
-        <textarea id="sql" name="sql" rows="12" required>{{ saved_query.sql|default:'' }}</textarea>
+        <textarea id="sql" name="sql" rows="12" required>{% if saved_query %}{{ saved_query.sql }}{% else %}{{ prefill_sql }}{% endif %}</textarea>
       </div>
       <div class="editor-actions">
         <button type="submit" class="button primary">Save query</button>

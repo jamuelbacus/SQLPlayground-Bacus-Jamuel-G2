@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from django.contrib.auth.models import AbstractUser
 from django.core.validators import RegexValidator
 from django.db import models
@@ -8,6 +10,8 @@ class CustomUser(AbstractUser):
     """Application user with a role, contact number, and profile photo."""
 
     class Role(models.TextChoices):
+        """List the allowed user roles."""
+
         LEARNER = "LEARNER", "Learner"
         ADMINISTRATOR = "ADMINISTRATOR", "Administrator"
 
@@ -37,13 +41,15 @@ class CustomUser(AbstractUser):
     )
 
     class Meta(AbstractUser.Meta):
-        constraints = [
+        """Add role constraints and indexes to the user table."""
+
+        constraints: ClassVar[list] = [
             models.CheckConstraint(
                 condition=Q(role__in=("LEARNER", "ADMINISTRATOR")),
                 name="customuser_role_valid",
             )
         ]
-        indexes = [
+        indexes: ClassVar[list] = [
             models.Index(
                 fields=["role", "is_active"],
                 name="customuser_role_active_idx",
@@ -51,6 +57,7 @@ class CustomUser(AbstractUser):
         ]
 
     def save(self, *args, **kwargs):
+        """Force superusers to the administrator role, then save."""
         # Superusers are always administrators, even if created through
         # createsuperuser without choosing a role.
         if self.is_superuser:
@@ -66,11 +73,8 @@ class CustomUser(AbstractUser):
         return result
 
     @property
-    def is_learner(self):
-        return self.role == self.Role.LEARNER
-
-    @property
     def is_administrator(self):
+        """Return whether the user is an administrator."""
         return self.role == self.Role.ADMINISTRATOR
 
     @property
@@ -79,4 +83,5 @@ class CustomUser(AbstractUser):
         return self.get_full_name() or self.username
 
     def __str__(self):
+        """Return the username as the user label."""
         return self.username

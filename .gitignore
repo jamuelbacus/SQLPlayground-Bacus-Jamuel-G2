@@ -12,6 +12,10 @@ __pycache__/
 # SQLite databases
 *.sqlite3
 
+# Collected static files and uploaded media
+staticfiles/
+media/
+
 # VS Code
 .vscode/
 

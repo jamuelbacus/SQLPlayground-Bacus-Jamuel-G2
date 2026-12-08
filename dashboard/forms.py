@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.core.exceptions import ValidationError
@@ -10,6 +12,8 @@ class AdminUserCreateForm(UserCreationForm):
     """Create a user from the project's own administrator screens."""
 
     class Meta:
+        """Configure the administrator create form fields."""
+
         model = CustomUser
         fields = (
             "username",
@@ -20,7 +24,7 @@ class AdminUserCreateForm(UserCreationForm):
             "role",
             "is_active",
         )
-        widgets = {
+        widgets: ClassVar[dict] = {
             "username": forms.TextInput(
                 attrs={"placeholder": "Username", "autocomplete": "off"}
             ),
@@ -33,6 +37,7 @@ class AdminUserCreateForm(UserCreationForm):
         }
 
     def __init__(self, *args, **kwargs):
+        """Style the create fields and enable active accounts."""
         super().__init__(*args, **kwargs)
         self.fields["is_active"].initial = True
         for field in self.fields.values():
@@ -40,17 +45,17 @@ class AdminUserCreateForm(UserCreationForm):
                 field.widget.attrs.setdefault("class", "form-input")
 
     def clean_username(self):
+        """Reject a username that already exists."""
         username = self.cleaned_data["username"].strip()
         if CustomUser.objects.filter(username__iexact=username).exists():
             raise ValidationError("This username is already taken.")
         return username
 
     def clean_email(self):
+        """Normalize the email and reject a duplicate."""
         email = self.cleaned_data["email"].strip().lower()
         if CustomUser.objects.filter(email__iexact=email).exists():
-            raise ValidationError(
-                "An account with this email address already exists."
-            )
+            raise ValidationError("An account already uses this email.")
         return email
 
 
@@ -58,6 +63,8 @@ class AdminUserEditForm(forms.ModelForm):
     """Update account details, role, and active status."""
 
     class Meta:
+        """Configure the administrator edit form fields."""
+
         model = CustomUser
         fields = (
             "username",
@@ -68,7 +75,7 @@ class AdminUserEditForm(forms.ModelForm):
             "role",
             "is_active",
         )
-        widgets = {
+        widgets: ClassVar[dict] = {
             "username": forms.TextInput(attrs={"autocomplete": "off"}),
             "first_name": forms.TextInput(attrs={"placeholder": "First name"}),
             "last_name": forms.TextInput(attrs={"placeholder": "Last name"}),
@@ -79,12 +86,14 @@ class AdminUserEditForm(forms.ModelForm):
         }
 
     def __init__(self, *args, **kwargs):
+        """Style the edit form fields."""
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
             if field.widget.input_type != "checkbox":
                 field.widget.attrs.setdefault("class", "form-input")
 
     def clean_username(self):
+        """Reject a username owned by another account."""
         username = self.cleaned_data["username"].strip()
         duplicates = CustomUser.objects.filter(username__iexact=username)
         if self.instance.pk:
@@ -94,14 +103,13 @@ class AdminUserEditForm(forms.ModelForm):
         return username
 
     def clean_email(self):
+        """Normalize the email and reject another account's email."""
         email = self.cleaned_data["email"].strip().lower()
         duplicates = CustomUser.objects.filter(email__iexact=email)
         if self.instance.pk:
             duplicates = duplicates.exclude(pk=self.instance.pk)
         if duplicates.exists():
-            raise ValidationError(
-                "An account with this email address already exists."
-            )
+            raise ValidationError("An account already uses this email.")
         return email
 
 
@@ -111,9 +119,10 @@ class SqlSubmissionForm(forms.Form):
     sql = forms.CharField(strip=True)
 
     def clean_sql(self):
+        """Validate the SQL as one read-only statement."""
         sql = self.cleaned_data["sql"]
         try:
             validate_read_only_sql(sql)
-        except QueryError as exc:
-            raise forms.ValidationError(str(exc)) from exc
+        except QueryError as exception:
+            raise forms.ValidationError(str(exception)) from exception
         return sql

@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -23,14 +25,16 @@ class QueryHistory(models.Model):
     executed_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["-executed_at"]
-        constraints = [
+        """Order history by time and add its constraints and index."""
+
+        ordering: ClassVar[list[str]] = ["-executed_at"]
+        constraints: ClassVar[list] = [
             models.CheckConstraint(
                 condition=Q(status__in=("success", "error")),
                 name="queryhistory_status_valid",
             )
         ]
-        indexes = [
+        indexes: ClassVar[list] = [
             models.Index(
                 fields=["user", "-executed_at"],
                 name="queryhistory_user_recent_idx",
@@ -38,6 +42,7 @@ class QueryHistory(models.Model):
         ]
 
     def __str__(self):
+        """Return the user and a short SQL preview."""
         return f"{self.user.username}: {self.sql[:40]}"
 
 
@@ -55,15 +60,17 @@ class SavedQuery(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["-updated_at", "-created_at"]
-        constraints = [
+        """Order saved queries and add the unique title rule."""
+
+        ordering: ClassVar[list[str]] = ["-updated_at", "-created_at"]
+        constraints: ClassVar[list] = [
             models.UniqueConstraint(
                 "user",
                 Lower("title"),
                 name="savedquery_user_title_ci_uniq",
             )
         ]
-        indexes = [
+        indexes: ClassVar[list] = [
             models.Index(
                 fields=["user", "-updated_at", "-created_at"],
                 name="savedquery_user_recent_idx",
@@ -71,4 +78,5 @@ class SavedQuery(models.Model):
         ]
 
     def __str__(self):
+        """Return the saved query title."""
         return self.title
