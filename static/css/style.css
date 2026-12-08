@@ -2076,13 +2076,6 @@ samp {
   margin: 0.15rem 0 0;
 }
 
-.feedback-code {
-  border-radius: 4px;
-  background: #12365f;
-  color: #9cc7ff;
-  padding: 0 0.2rem;
-}
-
 .preview-empty {
   border: 1px dashed #234775;
   border-radius: 12px;
