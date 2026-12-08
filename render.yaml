@@ -8,14 +8,12 @@ services:
       python manage.py collectstatic --noinput &&
       python manage.py migrate
     startCommand: gunicorn sqlplayground.wsgi:application
+    # settings.py adds RENDER_EXTERNAL_HOSTNAME to ALLOWED_HOSTS and
+    # CSRF_TRUSTED_ORIGINS, so neither value needs to be set here.
     envVars:
       - key: DEBUG
         value: "False"
       - key: SECRET_KEY
-        sync: false
-      - key: ALLOWED_HOSTS
-        sync: false
-      - key: CSRF_TRUSTED_ORIGINS
         sync: false
       - key: DB_NAME
         value: postgres
