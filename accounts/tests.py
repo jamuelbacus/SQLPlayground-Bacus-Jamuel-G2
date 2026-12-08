@@ -1086,6 +1086,7 @@ class InactiveSessionAccessTests(TestCase):
             reverse("dashboard"),
             reverse("profile"),
             reverse("profile_edit"),
+            reverse("password_change"),
         ):
             with self.subTest(url=url):
                 self.assert_inactive_redirect(url, self.learner)

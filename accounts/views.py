@@ -94,6 +94,7 @@ def profile_edit(request):
     return render(request, "accounts/profile_edit.html", {"form": form})
 
 
+@active_required
 @login_required
 def password_change(request):
     """Change the logged-in user's own password."""
