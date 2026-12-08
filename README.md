@@ -18,6 +18,7 @@
 
 <p align="center">
   <a href="#overview">Overview</a> ·
+  <a href="#live-site">Live Site</a> ·
   <a href="#features">Features</a> ·
   <a href="#tech-stack">Tech Stack</a> ·
   <a href="#getting-started">Getting Started</a> ·
@@ -33,6 +34,32 @@
 SQL Playground is a web-based learning platform that allows IT students to practice SQL through interactive query writing and execution. Students follow guided lessons or open the free sandbox, write a query in the editor, run it, and see the results in the browser without installing a database server.
 
 The project now covers the full learner flow: registration, login, role-based dashboards, profile management, auto-checked guided lessons, a free SQL sandbox, saved queries, and query history. Administrator functions are built into the project at `/dashboard/administrator/`; the Django admin site is not installed. Invalid or disallowed statements return a clear message, and every sandbox execution is recorded in the learner's query history.
+
+## Live Site
+
+The system is deployed at [https://sqlplayground-bacus-jamuel-g2.onrender.com](https://sqlplayground-bacus-jamuel-g2.onrender.com).
+
+The site runs on Render with a Supabase PostgreSQL database. The home page, login, signup, and custom 404 page are open to the public. The free Render plan may sleep when unused, so the first load can be slow.
+
+### Test Accounts
+
+| Role | Username | Password |
+|---|---|---|
+| Administrator | `admin` | `Query!Master#2026DB` |
+| Learner | `learner` | `Practice!SQL#2026Lab` |
+
+These accounts are for testing only. Do not use these passwords for real data.
+
+### Deployment Steps
+
+1. Push the release to `main`.
+2. Connect the repository at [render.com](https://render.com) and select the `main` branch.
+3. Apply the blueprint in `render.yaml`. The service name is `sqlplayground-bacus-jamuel-g2`.
+4. Set `SECRET_KEY`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_NAME`, and `DB_PORT` as environment variables in Render.
+5. Leave `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` unset. The application adds `RENDER_EXTERNAL_HOSTNAME` to both.
+6. The build runs `pip install -r requirements.txt`, `python manage.py collectstatic --noinput`, and `python manage.py migrate`.
+7. Gunicorn starts the app with `gunicorn sqlplayground.wsgi:application`.
+8. Open the public URL in a private window and test login, lessons, and the sandbox.
 
 ## Features
 
@@ -262,7 +289,7 @@ The explicit compatibility command remains available:
 python manage.py test --settings=sqlplayground.settings_test
 ```
 
-The current test suite contains 120 tests covering:
+The current test suite contains 340 tests covering:
 
 - Registration and input validation
 - Password hashing
@@ -307,6 +334,7 @@ The current test suite contains 120 tests covering:
 - [x] Administrator user management without the Django admin site
 - [x] Guided lessons with automatic result checking and saved progress
 - [x] Isolated free sandbox with schema, history, and saved queries
+- [x] Online deployment with Render and Supabase
 - [ ] Additional sample databases and lesson tracks
 - [ ] Richer query feedback and explanations
 
