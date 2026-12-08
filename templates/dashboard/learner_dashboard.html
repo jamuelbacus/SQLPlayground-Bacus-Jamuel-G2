@@ -1,55 +1,59 @@
 {% extends "base_app.html" %}
 
-{% block title %}Learner Dashboard | SQL Playground{% endblock %}
+{% block title %}Dashboard | SQL Playground{% endblock %}
 
 {% block content %}
-  <section class="page-head">
+  <section class="page-head dashboard-welcome">
     <div>
-      <p class="eyebrow">Your progress</p>
-      <h1>Learner Dashboard</h1>
-      <p class="lead">
-        Welcome back, {{ user.display_name }}. Track your lesson progress and
-        keep building SQL confidence one query at a time.
-      </p>
+      <h1>Welcome back, {{ user.display_name }}!</h1>
+      <p class="lead">Pick up where you left off and keep practicing SQL.</p>
     </div>
   </section>
 
-  <section class="stat-grid">
-    <article class="card stat-card stat-card--progress">
-      <div class="stat-card-head">
-        <div>
-          <span class="stat-label">Lesson progress</span>
-          <strong class="stat-value">{{ completed_lesson_count }} of {{ total_lessons }}</strong>
+  <section class="dashboard-grid">
+    <article class="card dashboard-progress-card">
+      <div class="dashboard-progress-copy">
+        <p class="stat-label">Lesson progress</p>
+        <div class="dashboard-progress-main">
+          <strong class="dashboard-progress-value">{{ completed_lesson_count }} of {{ total_lessons }}</strong>
+          <p class="dashboard-progress-sub">lessons completed</p>
         </div>
-        <strong class="progress-percent">{{ progress_percent }}%</strong>
+        {% if current_lesson %}
+          <div class="dashboard-next">
+            <p class="dashboard-next-label">Next up</p>
+            <p class="dashboard-next-title">{{ current_lesson.title }}</p>
+          </div>
+          <a href="{% url 'lesson_detail' current_lesson.slug %}" class="button primary">
+            {% include "partials/icons/play.svg" %} Continue Lesson
+          </a>
+        {% else %}
+          <p class="muted">All lessons complete.</p>
+          <a href="{% url 'sandbox' %}" class="button primary">Open sandbox</a>
+        {% endif %}
       </div>
-      <div class="progress-bar" aria-label="Lesson progress">
-        <span style="width: {{ progress_percent }}%;"></span>
+      <div
+        class="progress-ring"
+        style="--progress: {{ progress_percent }}%;"
+        role="img"
+        aria-label="{{ progress_percent }}% complete"
+      >
+        <span>{{ progress_percent }}%</span>
       </div>
-      {% if current_lesson %}
-        <p class="muted">
-          Next up: {{ current_lesson.title }}. {{ current_lesson.summary }}
-        </p>
-        <a href="{% url 'lesson_detail' current_lesson.slug %}" class="button primary">
-          Continue lesson {{ current_lesson.order }}: {{ current_lesson.title }}
-        </a>
-      {% else %}
-        <p class="muted">
-          You finished every lesson. Keep exploring in the free sandbox.
-        </p>
-        <a href="{% url 'sandbox' %}" class="button primary">Open sandbox</a>
-      {% endif %}
     </article>
 
-    <article class="card stat-card">
-      <span class="stat-label">Saved queries</span>
-      <strong class="stat-value">{{ saved_query_count }}</strong>
-      <span class="muted">Your personal SQL snippets.</span>
-    </article>
-    <article class="card stat-card">
-      <span class="stat-label">Queries run</span>
-      <strong class="stat-value">{{ query_history_count }}</strong>
-      <span class="muted">Sandbox queries in your history.</span>
-    </article>
+    <div class="stat-grid">
+      <article class="card stat-card">
+        <span class="stat-icon">{% include "partials/icons/bookmark.svg" %}</span>
+        <span class="stat-label">Saved queries</span>
+        <strong class="stat-value">{{ saved_query_count }}</strong>
+        <span class="muted">Your personal SQL snippets.</span>
+      </article>
+      <article class="card stat-card">
+        <span class="stat-icon">{% include "partials/icons/clock.svg" %}</span>
+        <span class="stat-label">Queries run</span>
+        <strong class="stat-value">{{ query_history_count }}</strong>
+        <span class="muted">Sandbox queries in your history.</span>
+      </article>
+    </div>
   </section>
 {% endblock %}

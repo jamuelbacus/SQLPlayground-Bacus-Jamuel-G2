@@ -100,6 +100,29 @@ class SandboxExecutionTests(TestCase):
         self.assertEqual(history.status, "success")
         self.assertEqual(history.row_count, 6)
 
+    def test_sandbox_shows_schema_count_and_result_tabs(self):
+        """Test that the sandbox shows the schema count and result tabs."""
+        response = self.client.get(reverse("sandbox"))
+
+        self.assertContains(response, "Database schema")
+        self.assertContains(response, "3 tables")
+        self.assertContains(response, "data-result-tabs")
+        self.assertContains(response, 'data-result-tab="results"')
+        self.assertContains(response, 'data-result-tab="messages"')
+
+    def test_sandbox_result_reports_elapsed_time(self):
+        """Test that the sandbox result stores elapsed time."""
+        response = self.client.post(
+            reverse("sandbox_execute"),
+            {"sql": "SELECT * FROM students;"},
+            follow=True,
+        )
+
+        result = response.context["last_result"]
+
+        self.assertIsInstance(result["elapsed_ms"], int)
+        self.assertGreater(result["elapsed_ms"], 0)
+
     def test_invalid_query_records_an_error(self):
         """Test that the invalid query records an error."""
         response = self.client.post(

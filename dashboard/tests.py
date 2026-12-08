@@ -98,8 +98,16 @@ class DashboardAccessTests(TestCase):
 
         response = self.client.get(reverse("learner_dashboard"))
 
+        self.assertContains(response, "Welcome back, Learner One!")
         self.assertContains(response, "Lesson progress")
-        self.assertContains(response, "Continue lesson 1")
+        self.assertContains(response, "0 of 8")
+        self.assertContains(response, "lessons completed")
+        self.assertContains(response, "Continue Lesson")
+        self.assertContains(response, "progress-ring")
+        self.assertContains(response, "Saved queries")
+        self.assertContains(response, "Queries run")
+        self.assertNotContains(response, "Learner Dashboard")
+        self.assertNotContains(response, "Your progress")
         self.assertNotContains(response, "Overall lesson progress")
         self.assertNotContains(response, "Continue learning")
         self.assertNotContains(response, ">Open lessons<")
@@ -178,6 +186,14 @@ class AdministratorDashboardContentTests(TestCase):
         self.assertNotContains(response, "Administrator tools")
         self.assertNotContains(response, "Role reminder")
         self.assertNotContains(response, "Django admin")
+
+    def test_dashboard_uses_shared_admin_page_head(self):
+        """Test that the admin dashboard uses the shared page head style."""
+        response = self.client.get(reverse("administrator_dashboard"))
+
+        self.assertContains(response, "System overview")
+        self.assertContains(response, "Manage Users")
+        self.assertContains(response, "Recent Registrations")
 
 
 class UserManagementAccessTests(TestCase):

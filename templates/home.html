@@ -93,8 +93,8 @@
             <div class="preview-feedback" data-preview-feedback hidden>
               <span class="feedback-icon" aria-hidden="true">i</span>
               <div>
-                <strong>Feedback ready</strong>
-                <p>Filtering after a group? Use <span class="feedback-code">HAVING</span> instead of <span class="feedback-code">WHERE</span>.</p>
+                <strong>Result checked</strong>
+                <p>Your rows do not match the task yet. Compare the columns and rows, then try again.</p>
               </div>
             </div>
           </div>
@@ -107,7 +107,6 @@
   <section class="section" id="features" aria-labelledby="features-title">
     <div class="container">
       <div class="section-head reveal">
-        <p class="eyebrow">Features</p>
         <h2 id="features-title">Everything you need to get better at SQL.</h2>
       </div>
 
@@ -120,7 +119,7 @@
           </span>
           <h3>Write and run queries</h3>
           <p>
-            Type real SQL against sample databases and see the result table
+            Type real SQL against the School Database and see the result table
             update in the same screen.
           </p>
         </article>
@@ -136,8 +135,8 @@
           </span>
           <h3>Understand your mistakes</h3>
           <p>
-            Get plain-language feedback for common errors such as a misplaced
-            filter or the wrong join.
+            Get a clear result check that shows when your rows or columns do
+            not match the task.
           </p>
         </article>
 
@@ -160,7 +159,6 @@
   <section class="section section-about" id="about" aria-labelledby="about-title">
     <div class="container about-grid">
       <div class="about-copy reveal">
-        <p class="eyebrow">About</p>
         <h2 id="about-title">Built for the way students actually learn.</h2>
         <p>
           SQL is easier to understand when you can see what a query does. SQL
@@ -203,7 +201,7 @@
           </span>
           <div>
             <strong>Clear query feedback</strong>
-            <p>Explanations focus on the idea behind the error, not just the syntax.</p>
+            <p>SQL errors are reported in plain words, and each result is checked against the task.</p>
           </div>
         </li>
       </ul>
@@ -213,7 +211,6 @@
   <section class="section section-faq" id="faq" aria-labelledby="faq-title">
     <div class="container faq-layout">
       <div class="section-head reveal">
-        <p class="eyebrow">FAQ</p>
         <h2 id="faq-title">Questions students ask before starting.</h2>
       </div>
 
@@ -246,8 +243,8 @@
             <span class="faq-marker" aria-hidden="true"></span>
           </summary>
           <p class="faq-answer">
-            Start with SELECT, filtering, sorting, and joins against sample
-            databases. More lessons will follow as the workspace grows.
+            Follow 8 guided lessons from SELECT and filtering to joins,
+            aggregates, and subqueries, all against the School Database.
           </p>
         </details>
 
@@ -281,7 +278,7 @@
       <div class="cta-panel reveal">
         <div>
           <h2>Ready to write your first query?</h2>
-          <p>Create a free learner account and start with the sample databases.</p>
+          <p>Create a free learner account and start with the School Database.</p>
         </div>
         {% if user.is_authenticated %}
           <a class="btn btn-primary btn-lg" href="{% url 'dashboard' %}">Start Practicing</a>

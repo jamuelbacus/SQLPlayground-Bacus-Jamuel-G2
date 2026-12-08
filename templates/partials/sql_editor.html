@@ -1,0 +1,17 @@
+<div class="sql-editor-shell" data-sql-editor>
+  <div class="sql-gutter" data-sql-gutter aria-hidden="true"></div>
+  <div class="sql-code">
+    <pre class="sql-highlight" data-sql-highlight aria-hidden="true"></pre>
+    <textarea
+      id="{{ editor_id }}"
+      name="sql"
+      rows="{{ rows|default:10 }}"
+      class="sql-editor"
+      spellcheck="false"
+      autocomplete="off"
+      autocapitalize="off"
+      aria-label="{{ label|default:'SQL query' }}"
+      data-sql-input
+    >{{ value }}</textarea>
+  </div>
+</div>

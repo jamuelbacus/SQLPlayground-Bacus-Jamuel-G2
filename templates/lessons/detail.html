@@ -6,18 +6,16 @@
   <section class="page-head lesson-head">
     <div>
       <a class="back-link" href="{% url 'lesson_index' %}">Back to lessons</a>
-      <p class="eyebrow">
+      <p class="muted lesson-kicker">
         {{ lesson.level }} &middot; Lesson {{ lesson_number }} of {{ total_lessons }}
       </p>
       <h1>{{ lesson.title }}</h1>
       <p class="lead">{{ lesson.summary }}</p>
     </div>
-    <div class="lesson-meta">
-      <span class="pill">{{ lesson.concept }}</span>
-      <span class="pill">{{ attempts }} attempt{{ attempts|pluralize }}</span>
-      {% if completed %}
-        <span class="status-pill success">Completed</span>
-      {% endif %}
+    <div class="lesson-meta muted">
+      <span>{{ lesson.concept }}</span>
+      <span>{{ attempts }} attempt{{ attempts|pluralize }}</span>
+      {% if completed %}<span class="lesson-complete-label">Completed</span>{% endif %}
     </div>
   </section>
 
@@ -40,102 +38,53 @@
         <summary>Tables you can use</summary>
         <div class="schema-list">
           {% for table in database_schema %}
-            <div class="schema-table">
-              <h3>{{ table.name }}</h3>
-              <div class="schema-columns">
-                {% for column in table.columns %}
-                  <span class="pill">{{ column }}</span>
-                {% endfor %}
-              </div>
-            </div>
+            <details class="schema-card">
+              <summary>{{ table.name }}</summary>
+              <p class="schema-columns-text">{{ table.columns|join:", " }}</p>
+            </details>
           {% endfor %}
         </div>
       </details>
     </article>
 
     <article class="card workspace-panel">
-      <div class="panel-head">
-        <h2>SQL editor</h2>
-        <span class="muted">Practice engine</span>
-      </div>
-
       <form method="post" action="{% url 'lesson_check' lesson.slug %}">
         {% csrf_token %}
-        <label class="sr-only" for="lesson-sql">SQL query</label>
-        <textarea
-          id="lesson-sql"
-          name="sql"
-          rows="10"
-          class="sql-editor"
-          spellcheck="false"
-        >{{ editor_sql }}</textarea>
-        <div class="editor-actions">
-          <button type="submit" class="button primary">Run and check</button>
-          <a href="{% url 'sandbox' %}" class="button secondary">Open sandbox</a>
-          <a href="{% url 'lesson_detail' lesson.slug %}?reset=1" class="link-button">
-            Reset to starter SQL
-          </a>
+        <div class="panel-head">
+          <h2>SQL editor</h2>
+          <div class="editor-toolbar">
+            <button type="submit" class="button primary">Run and check</button>
+            <a href="{% url 'lesson_detail' lesson.slug %}?reset=1" class="button secondary">Reset</a>
+            <a href="{% url 'sandbox' %}" class="button secondary">Open sandbox</a>
+          </div>
         </div>
+        {% include "partials/sql_editor.html" with editor_id="lesson-sql" value=editor_sql rows=10 label="SQL query" %}
         <p class="muted editor-hint">Press Ctrl + Enter to run.</p>
       </form>
 
-      <div class="lesson-result" aria-live="polite">
-        {% if result %}
-          {% if result.error %}
-            <p class="status-pill danger">{{ result.error }}</p>
-          {% elif result.passed %}
-            <p class="status-pill success">{{ result.message }}</p>
-          {% else %}
-            <p class="status-pill warning">{{ result.message }}</p>
-          {% endif %}
-
-          {% if result.columns %}
-            <p class="row-count">
-              Rows returned: {{ result.row_count }}
-              {% if result.truncated %}(first 200 shown){% endif %}
-            </p>
-            <div class="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    {% for column in result.columns %}
-                      <th>{{ column }}</th>
-                    {% endfor %}
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for row in result.rows %}
-                    <tr>
-                      {% for value in row %}
-                        <td>{{ value }}</td>
-                      {% endfor %}
-                    </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-          {% endif %}
-        {% else %}
-          <p class="muted">
-            Run your query to check it against the task. You can try as many
-            times as you need.
-          </p>
-        {% endif %}
-      </div>
+      {% include "partials/result_panel.html" with result=result empty_message="Run your query to check it against the task. You can try as many times as you need." %}
     </article>
   </section>
 
   <nav class="lesson-nav" aria-label="Lesson navigation">
     {% if previous_lesson %}
-      <a class="button secondary" href="{% url 'lesson_detail' previous_lesson.slug %}">
-        Previous: {{ previous_lesson.title }}
-      </a>
+      {% if previous_locked %}
+        <span class="button secondary is-disabled" aria-disabled="true">Previous</span>
+      {% else %}
+        <a class="button secondary" href="{% url 'lesson_detail' previous_lesson.slug %}">Previous</a>
+      {% endif %}
+    {% else %}
+      <span></span>
     {% endif %}
     <a class="button secondary" href="{% url 'lesson_index' %}">All lessons</a>
     {% if next_lesson %}
-      <a class="button primary" href="{% url 'lesson_detail' next_lesson.slug %}">
-        Next: {{ next_lesson.title }}
-      </a>
+      {% if next_locked %}
+        <span class="button secondary is-disabled" aria-disabled="true">Next</span>
+      {% else %}
+        <a class="button primary" href="{% url 'lesson_detail' next_lesson.slug %}">Next</a>
+      {% endif %}
+    {% else %}
+      <span></span>
     {% endif %}
   </nav>
 {% endblock %}
