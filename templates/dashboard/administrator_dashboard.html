@@ -5,7 +5,6 @@
 {% block content %}
   <section class="page-head">
     <div>
-      <p class="eyebrow">Administration</p>
       <h1>System overview</h1>
       <p class="lead">Monitor registered accounts and manage SQL Playground users.</p>
     </div>
@@ -48,7 +47,7 @@
                 <td>{{ account.username }}</td>
                 <td>{{ account.display_name }}</td>
                 <td>{{ account.email }}</td>
-                <td><span class="badge">{{ account.get_role_display }}</span></td>
+                <td>{{ account.get_role_display }}</td>
                 <td>{{ account.date_joined|date:"M j, Y" }}</td>
               </tr>
             {% endfor %}

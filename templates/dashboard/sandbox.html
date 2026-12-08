@@ -5,7 +5,6 @@
 {% block content %}
   <section class="page-head">
     <div>
-      <p class="eyebrow">Free practice</p>
       <h1>Sandbox</h1>
       <p class="lead">
         Test any SELECT statement against the School Database. Use this space
@@ -31,15 +30,8 @@
           <div class="panel-head">
             <h2>SQL editor</h2>
             <div class="editor-toolbar">
-              <span class="pill">SQL</span>
-              <button type="button" class="button secondary" data-clear-editor>
-                Clear
-              </button>
-              <a
-                href="{% url 'saved_query_create' %}"
-                class="button secondary"
-                data-save-query
-              >Save</a>
+              <button type="button" class="button secondary" data-clear-editor>Clear</button>
+              <a href="{% url 'saved_query_create' %}" class="button secondary" data-save-query>Save</a>
               <button type="submit" class="button primary">Run query</button>
             </div>
           </div>
@@ -57,17 +49,13 @@
       <details class="rail-section" open>
         <summary>
           <span>Database schema</span>
-          <span class="badge">{{ database_schema|length }} tables</span>
+          <span class="muted">{{ database_schema|length }} tables</span>
         </summary>
         <div class="rail-body">
           {% for table in database_schema %}
             <details class="schema-card">
               <summary>{{ table.name }}</summary>
-              <div class="schema-columns">
-                {% for column in table.columns %}
-                  <span class="pill">{{ column }}</span>
-                {% endfor %}
-              </div>
+              <p class="schema-columns-text">{{ table.columns|join:", " }}</p>
               {% if table.rows %}
                 <div class="table-wrapper compact-table">
                   <table>

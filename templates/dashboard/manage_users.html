@@ -5,7 +5,6 @@
 {% block content %}
   <section class="page-head">
     <div>
-      <p class="eyebrow">Administration</p>
       <h1>Manage Users</h1>
       <p class="lead">Search accounts, update roles, and control access.</p>
     </div>
@@ -74,7 +73,7 @@
                 <td>{{ account.username }}</td>
                 <td>{{ account.display_name }}</td>
                 <td>{{ account.email }}</td>
-                <td><span class="badge">{{ account.get_role_display }}</span></td>
+                <td>{{ account.get_role_display }}</td>
                 <td>{% if account.is_active %}Active{% else %}Inactive{% endif %}</td>
                 <td>{{ account.date_joined|date:"M j, Y" }}</td>
                 <td>

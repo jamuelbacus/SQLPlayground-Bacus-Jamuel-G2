@@ -392,7 +392,7 @@ class LessonViewTests(TestCase):
 
         self.assertEqual(response.context["completed_count"], 1)
         self.assertContains(response, "Completed")
-        self.assertContains(response, "Continue Lesson")
+        self.assertContains(response, "Next up")
         self.assertContains(response, "In progress")
 
     def test_index_has_lesson_search(self):
@@ -462,8 +462,9 @@ class LessonViewTests(TestCase):
         response = self.client.get(reverse("lesson_index"))
 
         self.assertContains(response, "Lesson progress")
-        self.assertContains(response, "Continue Lesson")
-        for label in ("Completed", "In progress", "Not started"):
+        self.assertContains(response, "Next up")
+        self.assertContains(response, "Choose columns with SELECT")
+        for label in ("In progress", "Locked"):
             self.assertContains(response, label)
         for summary in LEVEL_SUMMARIES.values():
             self.assertContains(response, summary)
@@ -487,8 +488,10 @@ class LessonViewTests(TestCase):
         self.assertContains(response, "2 attempts")
         self.assertContains(response, "Tables you can use")
         self.assertContains(response, "students")
-        self.assertContains(response, "Previous:")
-        self.assertContains(response, "Next:")
+        self.assertContains(response, ">Previous</a>")
+        self.assertContains(response, 'aria-disabled="true">Next</span>')
+        self.assertNotContains(response, "Previous:")
+        self.assertNotContains(response, "Next:")
         self.assertEqual(response.context["lesson_number"], 2)
         self.assertEqual(response.context["total_lessons"], 8)
         self.assertEqual(response.context["previous_lesson"], LESSONS[0])

@@ -424,6 +424,7 @@
         }
 
         editor.value = "";
+        editor.dispatchEvent(new Event("input", { bubbles: true }));
         editor.focus();
       });
     });
@@ -595,6 +596,7 @@
       input.addEventListener("input", render);
       input.addEventListener("scroll", syncScroll);
       render();
+      shell.classList.add("is-enhanced");
     });
   }
 

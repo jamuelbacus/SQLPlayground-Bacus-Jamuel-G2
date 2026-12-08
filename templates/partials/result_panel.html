@@ -10,7 +10,7 @@
 
   <div class="result-summary">
     {% if result.status %}
-      <span class="status-pill {{ result.status }}">{{ result.status_label }}</span>
+      <span class="result-status-text {{ result.status }}">{{ result.status_label }}</span>
     {% endif %}
     {% if result.elapsed_ms %}
       <span class="muted">{{ result.elapsed_ms }} ms</span>

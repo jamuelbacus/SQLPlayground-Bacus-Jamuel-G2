@@ -466,22 +466,12 @@ samp {
   padding-top: 0;
 }
 
-.schema-columns {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-}
-
-.pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.35rem 0.6rem;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--primary-soft);
-  color: var(--ink-soft);
-  font-size: 0.78rem;
-  font-weight: 600;
+.schema-columns-text {
+  margin: 0.65rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .sql-editor {
@@ -578,7 +568,7 @@ samp {
   tab-size: 2;
 }
 
-html.js .sql-editor-shell .sql-editor {
+.sql-editor-shell.is-enhanced .sql-editor {
   color: transparent;
   caret-color: var(--editor-ink);
 }
@@ -687,6 +677,8 @@ html.js .sql-editor-shell .sql-editor {
 }
 
 .schema-card {
+  min-width: 0;
+  max-width: 100%;
   padding: 0.55rem 0.75rem;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -696,10 +688,6 @@ html.js .sql-editor-shell .sql-editor {
 .schema-card summary {
   cursor: pointer;
   font-weight: 700;
-}
-
-.schema-card .schema-columns {
-  margin-top: 0.55rem;
 }
 
 .list-stack {
@@ -713,13 +701,25 @@ html.js .sql-editor-shell .sql-editor {
 
 .list-stack li {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface-soft);
   padding: 0.8rem 0.9rem;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.list-stack li > :first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.list-stack .inline-actions,
+.list-stack .link-button {
+  flex-shrink: 0;
 }
 
 .sql-snippet {
@@ -730,7 +730,7 @@ html.js .sql-editor-shell .sql-editor {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 28rem;
+  max-width: 100%;
 }
 
 .link-button {
@@ -742,12 +742,20 @@ html.js .sql-editor-shell .sql-editor {
   font-weight: 700;
 }
 
+.inline-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
 .save-link-box {
   margin-top: 1rem;
 }
 
 .table-wrapper {
   overflow-x: auto;
+  max-width: 100%;
   border: 1px solid var(--line);
   border-radius: 12px;
   margin-top: 1rem;
@@ -1022,15 +1030,6 @@ html.js .sql-editor-shell .sql-editor {
 
 .page {
   padding-block: 2.5rem 3.5rem;
-}
-
-.eyebrow {
-  color: var(--primary);
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  margin-bottom: 0.65rem;
 }
 
 .muted {
@@ -1409,21 +1408,6 @@ html.js .sql-editor-shell .sql-editor {
   margin-top: 1.4rem;
 }
 
-/* Badges */
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  padding: 0.22rem 0.65rem;
-  text-transform: uppercase;
-}
-
 /* Dashboard */
 
 .stat-grid {
@@ -1456,12 +1440,17 @@ html.js .sql-editor-shell .sql-editor {
   margin-bottom: 0.35rem;
 }
 
+.dashboard-grid {
+  display: grid;
+  gap: 1rem;
+}
+
 .dashboard-progress-card {
-  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 2rem;
+  background: linear-gradient(180deg, var(--surface) 0%, var(--surface-soft) 100%);
 }
 
 .dashboard-progress-copy {
@@ -1471,9 +1460,40 @@ html.js .sql-editor-shell .sql-editor {
   gap: 0.45rem;
 }
 
+.dashboard-progress-main {
+  display: grid;
+  gap: 0.1rem;
+}
+
 .dashboard-progress-value {
-  font-size: clamp(1.45rem, 3vw, 1.9rem);
-  line-height: 1.2;
+  font-size: clamp(2.4rem, 5vw, 3.5rem);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+}
+
+.dashboard-progress-sub {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.dashboard-next {
+  margin-top: 0.35rem;
+}
+
+.dashboard-next-label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.dashboard-next-title {
+  margin: 0.15rem 0 0;
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 700;
 }
 
 .dashboard-progress-copy .button {
@@ -2767,6 +2787,7 @@ html.js .sql-editor-shell .sql-editor {
 }
 
 .rail-section {
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -2803,6 +2824,11 @@ html.js .sql-editor-shell .sql-editor {
   display: grid;
   gap: 1rem;
   margin-top: 1rem;
+  min-width: 0;
+}
+
+.rail-body > * {
+  min-width: 0;
 }
 
 .rail-body .button {
@@ -2813,6 +2839,11 @@ html.js .sql-editor-shell .sql-editor {
   display: flex;
   align-items: flex-start;
   gap: 0.6rem;
+  min-width: 0;
+}
+
+.history-item > div {
+  min-width: 0;
 }
 
 .history-icon {
@@ -2846,35 +2877,22 @@ html.js .sql-editor-shell .sql-editor {
   font-size: 1.1rem;
 }
 
-.status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.4rem 0.7rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface-soft);
-  color: var(--ink-soft);
-  font-size: 0.82rem;
+.result-status-text {
+  color: var(--muted);
+  font-size: 0.9rem;
   font-weight: 700;
 }
 
-.status-pill.success {
-  border-color: var(--success-line);
-  background: var(--success-bg);
+.result-status-text.success {
   color: var(--success);
 }
 
-.status-pill.danger {
-  border-color: var(--danger-line);
-  background: var(--danger-bg);
-  color: var(--danger);
+.result-status-text.warning {
+  color: var(--warning);
 }
 
-.status-pill.warning {
-  border-color: var(--warning-line);
-  background: var(--warning-bg);
-  color: var(--warning);
+.result-status-text.danger {
+  color: var(--danger);
 }
 
 .lesson-progress-panel {
@@ -2901,41 +2919,6 @@ html.js .sql-editor-shell .sql-editor {
 .progress-summary strong {
   display: block;
   margin-bottom: 0.45rem;
-}
-
-.lesson-legend {
-  display: flex;
-  gap: 1.25rem;
-  flex-wrap: wrap;
-  margin: 0 0 1rem;
-  padding: 0;
-  color: var(--muted);
-  font-size: 0.86rem;
-  list-style: none;
-}
-
-.lesson-legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-}
-
-.status-dot {
-  width: 0.65rem;
-  height: 0.65rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  background: var(--surface);
-}
-
-.status-dot--complete {
-  border-color: var(--success);
-  background: var(--success);
-}
-
-.status-dot--current {
-  border-color: var(--primary);
-  background: var(--primary);
 }
 
 .level-section {
@@ -3041,10 +3024,6 @@ html.js .sql-editor-shell .sql-editor {
   font-weight: 800;
 }
 
-.lesson-card .pill {
-  align-self: flex-start;
-}
-
 .lesson-status-row {
   display: flex;
   align-items: center;
@@ -3055,9 +3034,38 @@ html.js .sql-editor-shell .sql-editor {
 }
 
 .lesson-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   color: var(--primary-dark);
   font-size: 0.85rem;
   font-weight: 700;
+}
+
+.lesson-status-complete {
+  color: var(--success);
+}
+
+.lesson-status-current {
+  color: var(--primary-dark);
+}
+
+.lesson-complete-label {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.lesson-progress-next {
+  margin: 0.45rem 0 0;
+  color: var(--muted);
+}
+
+.lesson-legend-note {
+  margin: 0 0 1rem;
+}
+
+.lesson-kicker {
+  margin-bottom: 0.65rem;
 }
 
 .lesson-card.is-complete {
@@ -3089,14 +3097,9 @@ html.js .sql-editor-shell .sql-editor {
   display: none;
 }
 
-.status-pill .icon {
+.lesson-status .icon {
   width: 0.95rem;
   height: 0.95rem;
-}
-
-.lesson-legend .icon {
-  width: 0.8rem;
-  height: 0.8rem;
 }
 
 .lesson-layout {

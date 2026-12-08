@@ -100,11 +100,12 @@ class DashboardAccessTests(TestCase):
 
         self.assertContains(response, "Welcome back, Learner One!")
         self.assertContains(response, "Lesson progress")
-        self.assertContains(response, "0 of 8 lessons completed")
+        self.assertContains(response, "0 of 8")
+        self.assertContains(response, "lessons completed")
         self.assertContains(response, "Continue Lesson")
         self.assertContains(response, "progress-ring")
-        self.assertContains(response, "Saved Queries")
-        self.assertContains(response, "Queries Run")
+        self.assertContains(response, "Saved queries")
+        self.assertContains(response, "Queries run")
         self.assertNotContains(response, "Learner Dashboard")
         self.assertNotContains(response, "Your progress")
         self.assertNotContains(response, "Overall lesson progress")
@@ -190,7 +191,6 @@ class AdministratorDashboardContentTests(TestCase):
         """Test that the admin dashboard uses the shared page head style."""
         response = self.client.get(reverse("administrator_dashboard"))
 
-        self.assertContains(response, "Administration")
         self.assertContains(response, "System overview")
         self.assertContains(response, "Manage Users")
         self.assertContains(response, "Recent Registrations")

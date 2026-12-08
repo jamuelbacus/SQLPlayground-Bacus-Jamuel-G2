@@ -19,7 +19,7 @@
             <div>
               <strong>{{ item.executed_at|date:"M d, Y H:i" }}</strong>
               <div class="sql-snippet">{{ item.sql|truncatechars:120 }}</div>
-              <span class="badge">{{ item.get_status_display }}</span>
+              <p class="muted">Status: {{ item.get_status_display }}</p>
               {% if item.status == "error" %}
                 <p class="muted">{{ item.error_message }}</p>
               {% else %}
